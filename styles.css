@@ -205,9 +205,6 @@ textarea:focus-visible {
 }
 
 .target-dot.teal { background: #9dc1a8; }
-.sidebar-spacer { min-height: 24px; flex: 1; }
-.side-settings { margin-bottom: 11px; }
-
 .profile {
   display: flex;
   flex-shrink: 0;
@@ -275,8 +272,8 @@ textarea:focus-visible {
 .sync-status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10px; white-space: nowrap; }
 .sync-status::before { content: ""; width: 6px; height: 6px; background: var(--ochre); }
 .sync-status[data-state="synced"]::before { background: var(--green); }
-.sync-status[data-state="error"] { color: var(--red); }
-.sync-status[data-state="error"]::before { background: var(--red); }
+.sync-status[data-state="error"], .sync-status[data-state="conflict"] { color: var(--red); }
+.sync-status[data-state="error"]::before, .sync-status[data-state="conflict"]::before { background: var(--red); }
 .profile-name { min-width: 0; }
 
 .page-content { width: 100%; max-width: 1600px; margin: 0 auto; padding: 34px 36px 48px; animation: page-arrive 360ms ease-out both; }

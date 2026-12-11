@@ -25,7 +25,7 @@ abbiechu.github.io
 3. 位置建議選 **asia-east1（台灣）**。資料庫位置建立後不能變更。
 4. 建立後開啟 **Rules**，貼上專案內 `firestore.rules` 的內容並按 **Publish**。
 
-安全規則會限制每個 Google 帳戶只能讀寫 `users/{自己的 UID}` 文件，以及自己的 `aiUsage` 額度紀錄；每日次數只能逐次增加，且最多 20 次。規則檔更新後，必須在 Console 的 **Rules** 再按一次 **Publish**，GitHub Pages 部署不會自動更新 Firestore 規則。
+安全規則會限制每個 Google 帳戶只能讀寫 `users/{自己的 UID}` 文件，以及自己的 `aiUsage` 額度紀錄；計畫文件的 revision 必須逐次遞增，每日 AI 次數也只能逐次增加且最多 20 次。規則檔更新後，必須在 Console 的 **Rules** 再按一次 **Publish**，GitHub Pages 部署不會自動更新 Firestore 規則。
 
 ## 4. 設定 App Check 與 Gemini
 

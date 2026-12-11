@@ -21,9 +21,9 @@ import {
   doc,
   getDoc,
   getFirestore,
+  onSnapshot,
   runTransaction,
-  serverTimestamp,
-  setDoc
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -86,6 +86,11 @@ let connectInProgress = false;
 let pendingSnapshot = null;
 let writeTimer = null;
 let writeChain = Promise.resolve();
+let cloudRevision = 0;
+let syncStopped = false;
+let stopUserSnapshot = null;
+let latestRemoteSnapshot = null;
+const revisionConflictMessage = "資料已在其他裝置更新，請重新整理";
 
 function setAuthMessage(message = "") {
   authFeedback.textContent = message;
@@ -96,8 +101,104 @@ function setSyncStatus(message, state) {
   if (!syncStatus) return;
   syncStatus.textContent = message;
   syncStatus.dataset.state = state;
-  syncStatus.title = state === "error" ? "資料仍保留在此瀏覽器，請確認 Firebase 設定與網路後再試。" : message;
+  syncStatus.title = state === "conflict" ? revisionConflictMessage : state === "error" ? "資料仍保留在此瀏覽器，請確認 Firebase 設定與網路後再試。" : message;
 }
+
+function showRevisionConflict(user = activeUser) {
+  syncStopped = true;
+  clearTimeout(writeTimer);
+  writeTimer = null;
+  setSyncStatus(revisionConflictMessage, "conflict");
+  if (user) {
+    try { sessionStorage.setItem(`gradpath-revision-conflict:${user.uid}`, "1"); } catch {}
+  }
+  const toast = document.getElementById("toast");
+  if (toast) {
+    toast.textContent = revisionConflictMessage;
+    toast.classList.add("visible");
+    setTimeout(() => toast.classList.remove("visible"), 6000);
+  }
+}
+
+function getRevision(data) {
+  const revision = data?.revision;
+  return Number.isSafeInteger(revision) && revision >= 0 ? revision : 0;
+}
+
+function revisionConflictError() {
+  const error = new Error("Cloud revision changed since this device loaded the plan");
+  error.code = "gradpath/revision-conflict";
+  return error;
+}
+
+async function commitStudyState(user, state, { migratedFromBrowser } = {}) {
+  const reference = doc(db, "users", user.uid);
+  const expectedRevision = cloudRevision;
+  return runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(reference);
+    if (snapshot.exists()) {
+      const remoteRevision = getRevision(snapshot.data());
+      if (remoteRevision !== expectedRevision) throw revisionConflictError();
+      const nextRevision = remoteRevision + 1;
+      transaction.set(reference, {
+        displayName: user.displayName || "",
+        email: user.email || "",
+        state,
+        revision: nextRevision,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      return nextRevision;
+    }
+    if (expectedRevision !== 0) throw revisionConflictError();
+    transaction.set(reference, {
+      displayName: user.displayName || "",
+      email: user.email || "",
+      state,
+      revision: 1,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      migratedFromBrowser: Boolean(migratedFromBrowser)
+    });
+    return 1;
+  });
+}
+
+function applyLatestRemoteIfClean() {
+  if (syncStopped || !activeUser || !latestRemoteSnapshot) return;
+  const storage = window.GradPathStore.storage;
+  if (pendingSnapshot || storage.hasPendingSync()) return;
+  const { data, revision } = latestRemoteSnapshot;
+  if (revision <= cloudRevision) {
+    latestRemoteSnapshot = null;
+    return;
+  }
+  if (!data.state || typeof data.state !== "object") return;
+  cloudRevision = revision;
+  latestRemoteSnapshot = null;
+  storage.replace(data.state);
+  storage.setRevision(activeUser.uid, revision);
+  storage.markSynced();
+  window.location.reload();
+}
+
+function watchUserDocument(reference, user) {
+  stopUserSnapshot?.();
+  stopUserSnapshot = onSnapshot(reference, snapshot => {
+    if (syncStopped || auth.currentUser?.uid !== user.uid || !snapshot.exists()) return;
+    const data = snapshot.data();
+    const remoteRevision = getRevision(data);
+    if (remoteRevision <= cloudRevision) return;
+    latestRemoteSnapshot = { data, revision: remoteRevision };
+    applyLatestRemoteIfClean();
+  }, error => {
+    console.error("GradPath live sync listener failed", error);
+  });
+}
+
+window.addEventListener("storage", event => {
+  const storage = window.GradPathStore?.storage;
+  if (storage?.isPendingSyncKey(event.key)) applyLatestRemoteIfClean();
+});
 
 function explainError(error) {
   const code = error?.code || "";
@@ -131,27 +232,30 @@ function showUser(user) {
 async function flushNow() {
   clearTimeout(writeTimer);
   writeTimer = null;
+  if (syncStopped) return;
   if (!pendingSnapshot) return writeChain;
 
-  const state = pendingSnapshot;
+  const state = window.GradPathStore.storage.load();
   pendingSnapshot = null;
   const user = activeUser;
-  const reference = doc(db, "users", user.uid);
-  const write = writeChain.catch(() => {}).then(() => setDoc(reference, {
-    displayName: user.displayName || "",
-    email: user.email || "",
-    state,
-    updatedAt: serverTimestamp()
-  }, { merge: true }));
+  const write = writeChain.catch(() => {}).then(() => commitStudyState(user, state));
   writeChain = write;
 
   try {
-    await write;
+    cloudRevision = await write;
+    window.GradPathStore.storage.setRevision(user.uid, cloudRevision);
     if (pendingSnapshot) return flushNow();
     window.GradPathStore.storage.markSynced();
     setSyncStatus("已同步", "synced");
+    applyLatestRemoteIfClean();
   } catch (error) {
-    setSyncStatus("同步失敗", "error");
+    if (error?.code === "gradpath/revision-conflict") {
+      if (!pendingSnapshot) pendingSnapshot = state;
+      showRevisionConflict(user);
+    } else {
+      if (!pendingSnapshot) pendingSnapshot = state;
+      setSyncStatus("同步失敗", "error");
+    }
     throw error;
   }
 }
@@ -159,6 +263,7 @@ async function flushNow() {
 function queueWrite(value) {
   if (!activeUser) return;
   pendingSnapshot = JSON.parse(JSON.stringify(value));
+  if (syncStopped) return;
   setSyncStatus("同步中", "syncing");
   clearTimeout(writeTimer);
   writeTimer = setTimeout(() => { flushNow().catch(() => {}); }, 450);
@@ -211,7 +316,7 @@ window.GradPathCloud = { queueWrite, flushNow };
 function loadApplication() {
   if (document.querySelector("script[data-gradpath-app]")) return;
   const script = document.createElement("script");
-  script.src = "app.js?v=20261212-gemini-scope";
+  script.src = "app.js?v=20261212-revision-sync";
   script.dataset.gradpathApp = "true";
   script.onerror = () => setAuthMessage("GradPath 介面載入失敗，請重新整理頁面再試。資料不會因此被清除。");
   document.body.append(script);
@@ -220,6 +325,8 @@ function loadApplication() {
 async function connectUser(user) {
   if (!user) {
     activeUser = null;
+    stopUserSnapshot?.();
+    stopUserSnapshot = null;
     gate.hidden = false;
     appShell.hidden = true;
     signInButton.disabled = false;
@@ -242,51 +349,72 @@ async function connectUser(user) {
     const reference = doc(db, "users", user.uid);
     const remote = await getDoc(reference);
     let state;
+    const conflictRefreshKey = `gradpath-revision-conflict:${user.uid}`;
+    let refreshingAfterConflict = false;
+    try {
+      refreshingAfterConflict = sessionStorage.getItem(conflictRefreshKey) === "1";
+      if (refreshingAfterConflict) sessionStorage.removeItem(conflictRefreshKey);
+    } catch {}
 
     if (remote.exists()) {
+      const remoteData = remote.data();
+      const remoteRevision = getRevision(remoteData);
       const localPending = storage.getOwner() === user.uid && storage.hasPendingSync();
-      if (localPending) {
-        await setDoc(reference, {
-          displayName: user.displayName || "",
-          email: user.email || "",
-          state: storage.load(),
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-        const confirmed = await getDoc(reference);
-        if (!confirmed.exists() || !confirmed.data()?.state) throw new Error("Pending browser changes could not be confirmed in cloud storage");
-        state = confirmed.data().state;
+      if (refreshingAfterConflict) {
+        state = remoteData.state;
+        cloudRevision = remoteRevision;
+        storage.replace(state);
+        storage.setOwner(user.uid);
+        storage.setRevision(user.uid, cloudRevision);
+        storage.markSynced();
+        syncStopped = false;
+      } else if (localPending) {
+        state = storage.load();
+        storage.setOwner(user.uid);
+        cloudRevision = storage.getRevision(user.uid);
+        try {
+          cloudRevision = await commitStudyState(user, state);
+          storage.setRevision(user.uid, cloudRevision);
+          storage.markSynced();
+        } catch (error) {
+          if (error?.code !== "gradpath/revision-conflict") throw error;
+          showRevisionConflict(user);
+        }
       } else {
-        state = remote.data().state;
+        state = remoteData.state;
+        cloudRevision = remoteRevision;
+        storage.setOwner(user.uid);
+        storage.setRevision(user.uid, cloudRevision);
+        storage.replace(state);
+        storage.markSynced();
       }
       if (!state || typeof state !== "object") throw new Error("Cloud record is missing study state");
-      storage.replace(state);
-      storage.setOwner(user.uid);
-      storage.markSynced();
     } else {
       const localOwner = storage.getOwner();
       const canMigrateBrowserData = !localOwner || localOwner === user.uid;
+      const hasLocalData = storage.hasSavedData();
       state = canMigrateBrowserData ? storage.load() : window.GradPathStore.createSeed();
-      await setDoc(reference, {
-        displayName: user.displayName || "",
-        email: user.email || "",
-        state,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        migratedFromBrowser: canMigrateBrowserData && storage.hasSavedData()
-      });
-      const confirmed = await getDoc(reference);
-      if (!confirmed.exists() || !confirmed.data()?.state) throw new Error("Cloud migration could not be confirmed");
-      state = confirmed.data().state;
       storage.replace(state);
       storage.setOwner(user.uid);
-      storage.markSynced();
+      cloudRevision = storage.getRevision(user.uid);
+      try {
+        cloudRevision = await commitStudyState(user, state, {
+          migratedFromBrowser: canMigrateBrowserData && hasLocalData
+        });
+        storage.setRevision(user.uid, cloudRevision);
+        storage.markSynced();
+      } catch (error) {
+        if (error?.code !== "gradpath/revision-conflict") throw error;
+        showRevisionConflict(user);
+      }
     }
 
     if (auth.currentUser?.uid !== user.uid) return;
     activeUser = user;
     bootedUid = user.uid;
+    watchUserDocument(reference, user);
     showUser(user);
-    setSyncStatus("已同步", "synced");
+    if (!syncStopped) setSyncStatus("已同步", "synced");
     gate.hidden = true;
     appShell.hidden = false;
     loadApplication();
