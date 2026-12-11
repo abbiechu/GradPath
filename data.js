@@ -39,7 +39,7 @@
       const chapter=chapters.find(c=>c.id===chapterId);
       tasks.push({id:`seed-${++n}`,chapterId,subject:chapter.subject,title,description:offset===4&&j===0?'複習觀念並完成題目，整理錯題。':'完成本次重點複習與練習。',date:dateAt(monday,day),minutes,goalIds:[...chapter.goalIds],done,familiarity:chapter.familiarity,completedAt:done?dateAt(monday,day):null,kind:'study'});
     }));
-    return {version:1,targets,chapters,tasks,availability:[3,3,3,3,3,3,0],dailyNotes:{},planVersion:1,history:[],selectedDate:dateKey(today),weekOffset:0,planView:'week'};
+    return {version:1,targets,chapters,tasks,availability:[3,3,3,3,3,3,3],dailyNotes:{},planVersion:1,history:[],selectedDate:dateKey(today),weekOffset:0,monthOffset:0,planView:'week'};
   }
   const storage={
     load(){try{const raw=localStorage.getItem(storageKey);if(!raw)return createSeed();return JSON.parse(raw);}catch(e){return createSeed();}},

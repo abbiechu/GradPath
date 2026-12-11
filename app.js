@@ -15,7 +15,8 @@
   let currentScreen='overview',toastTimer=null,parsedChapters=[],reviewPlan=null,lastReviewRefresh=null;
   if(!state.selectedDate)state.selectedDate=Store.dateKey(new Date());
   if(state.weekOffset===undefined)state.weekOffset=0;
-  if(!state.availability)state.availability=[2,2,2,2,2,3,0];
+  if(state.monthOffset===undefined)state.monthOffset=0;
+  if(!state.availability)state.availability=[3,3,3,3,3,3,3];
   if(!state.dailyNotes)state.dailyNotes={};
   if(!state.history)state.history=[];
 
@@ -73,15 +74,18 @@
     host.innerHTML=state.targets.map((t,index)=>{const chapters=state.chapters.filter(c=>c.goalIds.includes(t.id));const subjects=[...new Set([...t.subjects,...chapters.map(c=>c.subject)])];const date=parseKey(t.examDate),days=Math.max(0,Math.ceil((date-new Date(new Date().setHours(0,0,0,0)))/86400000));return `<article class="target-card"><div class="target-card-head"><div><h2><span class="target-dot ${index%2?'teal':''}"></span>${esc(targetLabel(t))}</h2><p>${esc(t.department)}</p></div><button class="text-button" data-action="delete-target" data-id="${esc(t.id)}" aria-label="刪除 ${esc(targetLabel(t))}">移除</button></div><div class="target-meta"><span>考試日期<b>${fullDate(date)}</b></span><span>距離考試<b>${days} 天</b></span></div><div class="subject-block"><div class="subject-block-head"><b>考科・配分與範圍</b><button class="link-button" data-action="add-scope" data-id="${esc(t.id)}">整理範圍＋</button></div><div class="subject-chip-row">${subjects.length?subjects.map(s=>`<span class="subject-chip">${esc(s)}${t.subjectWeights?.[s]!=null?`・${esc(t.subjectWeights[s])}%`:''}</span>`).join(''):'<span class="muted small">尚未設定考科</span>'}</div><p class="muted small">配分合計 ${subjects.reduce((sum,s)=>sum+Number(t.subjectWeights?.[s]||0),0)}%・已確認章節 ${chapters.length} 個；共用章節完成狀態會同步計入此目標</p></div></article>`;}).join('');
   }
   function renderPlan(){
-    const start=dateForDay(0),end=dateForDay(6);$('#plan-range').textContent=`${start.getMonth()+1} 月 ${start.getDate()} 日 - ${end.getMonth()+1} 月 ${end.getDate()} 日`;
+    const start=dateForDay(0),end=dateForDay(6),view=state.planView||'week',month=new Date(new Date().getFullYear(),new Date().getMonth()+(state.monthOffset||0),1);
+    $('#plan-range').textContent=view==='month'?`${month.getFullYear()} 年 ${month.getMonth()+1} 月`:`${start.getMonth()+1} 月 ${start.getDate()} 日 - ${end.getMonth()+1} 月 ${end.getDate()} 日`;
+    $('[data-action="previous-week"]').setAttribute('aria-label',view==='month'?'上個月':'前一週');
+    $('[data-action="next-week"]').setAttribute('aria-label',view==='month'?'下個月':'下一週');
     const filter=$('#goal-filter');if(filter){const selected=filter.value||'all';filter.innerHTML='<option value="all">所有學校</option>'+state.targets.map(t=>`<option value="${esc(t.id)}">${esc(targetLabel(t))}</option>`).join('');if([...filter.options].some(o=>o.value===selected))filter.value=selected;}
-    const goalFilter=filter?.value||'all',view=state.planView||'week';$$('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===view));
+    const goalFilter=filter?.value||'all';$$('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===view));
     const host=$('#plan-calendar');
     if(view==='day'){
       const key=state.selectedDate||todayKey(),items=tasksOn(key,goalFilter);host.innerHTML=`<section class="day-view"><p class="eyebrow">${weekdays[dayIndex(key)]}・${fullDate(parseKey(key))}</p><h2>當日任務</h2>${items.length?items.map(taskRow).join(''):`<div class="empty-state"><b>${state.availability[dayIndex(key)]?'目前沒有任務':'這是你的休息日'}</b>${state.availability[dayIndex(key)]?'可新增任務或保留彈性時間。':'先好好休息，再繼續下一步。'}</div>`}</section>`;
     }else if(view==='month'){
-      const first=new Date(start.getFullYear(),start.getMonth(),1),gridStart=weekStart(first),monthDates=Array.from({length:42},(_,i)=>addDays(gridStart,i));
-      host.innerHTML=`<div class="calendar-month">${monthDates.map(d=>{const key=keyOf(d),items=tasksOn(key,goalFilter),inside=d.getMonth()===start.getMonth();return `<button class="month-cell ${inside?'':'outside'} ${key===todayKey()?'today':''}" data-date="${key}" data-action="select-date">${d.getDate()}${items.length?`<span class="month-count">${items.length} 項任務</span>`:''}</button>`;}).join('')}</div>`;
+      const gridStart=weekStart(month),monthDates=Array.from({length:42},(_,i)=>addDays(gridStart,i));
+      host.innerHTML=`<div class="calendar-month">${monthDates.map(d=>{const key=keyOf(d),items=tasksOn(key,goalFilter),inside=d.getMonth()===month.getMonth()&&d.getFullYear()===month.getFullYear();return `<button class="month-cell ${inside?'':'outside'} ${key===todayKey()?'today':''}" data-date="${key}" data-action="select-date">${d.getDate()}${items.length?`<span class="month-count">${items.length} 項任務</span>`:''}</button>`;}).join('')}</div>`;
     }else{
       host.innerHTML=`<div class="calendar-grid">${Array.from({length:7},(_,i)=>{const d=dateForDay(i),key=keyOf(d),items=tasksOn(key,goalFilter),today=key===todayKey();return `<section class="calendar-day"><button class="calendar-day-head ${today?'today':''}" data-date="${key}" data-action="select-date"><b>${weekdays[i]}</b><span>${d.getMonth()+1}/${d.getDate()}${today?'・今天':''}</span></button><div class="calendar-items">${items.length?items.map(t=>`<button class="calendar-task ${subjectColor(t.subject)}" data-action="edit-task" data-id="${esc(t.id)}"><b>${esc(t.subject)}</b>${esc(t.title)}<span>${t.minutes} 分鐘${t.done?'・已完成':''}${t.goalIds.length>1?'・共用':''}</span></button>`).join(''):state.availability[i]===0?'<div class="calendar-rest">休息日<br>留給自己一點空白</div>':'<div class="calendar-rest">尚未安排</div>'}</div></section>`;}).join('')}</div>`;
     }
@@ -195,7 +199,7 @@
       case'add-target':openTargetDialog();break;case'add-scope':openTargetDialog(action.dataset.id);break;case'delete-target':deleteTarget(action.dataset.id);break;
       case'toggle-task':toggleTask(action.dataset.id);break;case'rate-task':rateTask(action.dataset.id,action.dataset.rating);break;
       case'generate-plan':generatePlan();break;case'add-task':openTaskDialog();break;case'edit-task':openTaskDialog(action.dataset.id);break;
-      case'previous-week':state.weekOffset--;state.selectedDate=keyOf(dateForDay(0));save();render();break;case'next-week':state.weekOffset++;state.selectedDate=keyOf(dateForDay(0));save();render();break;case'this-week':state.weekOffset=0;state.selectedDate=todayKey();save();render();break;
+      case'previous-week':if(state.planView==='month')state.monthOffset=(state.monthOffset||0)-1;else{state.weekOffset--;state.selectedDate=keyOf(dateForDay(0));}save();render();break;case'next-week':if(state.planView==='month')state.monthOffset=(state.monthOffset||0)+1;else{state.weekOffset++;state.selectedDate=keyOf(dateForDay(0));}save();render();break;case'this-week':state.weekOffset=0;state.selectedDate=todayKey();save();render();break;
       case'select-date':state.selectedDate=action.dataset.date;if(state.planView==='month')state.planView='day';save();render();break;
       case'parse-scope':parseScopeFromDialog();break;case'save-checkin':state.dailyNotes[state.selectedDate||todayKey()]=$('#daily-note').value;save();toast('今日回報已儲存');break;
       case'accept-review':applyReview();break;case'ignore-review':toast('已忽略建議，原計畫保持不變');break;case'refresh-review':refreshReview();break;case'save-settings':{const vals=weekdays.map((_,i)=>Math.max(0,Math.min(12,Number($(`#hours-${i}`).value||0))));state.availability=vals;save();render();toast('可讀時間已儲存');break;}
