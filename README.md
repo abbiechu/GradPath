@@ -1,6 +1,6 @@
 # GradPath 原型
 
-研途 GradPath 使用原生 HTML、CSS、JavaScript 製作，並以 Firebase Authentication 提供 Google 登入、以 Cloud Firestore 保存個人計畫。第一次登入時，若 Firestore 尚無帳號資料，網站會先上傳目前瀏覽器資料並確認成功，再開啟計畫。AI 範圍整理與計畫建議目前仍為原型模擬行為。
+研途 GradPath 使用原生 HTML、CSS、JavaScript 製作，並以 Firebase Authentication 提供 Google 登入、以 Cloud Firestore 保存個人計畫。第一次登入時，若 Firestore 尚無帳號資料，網站會先上傳目前瀏覽器資料並確認成功，再開啟計畫。考試範圍整理透過 Firebase AI Logic 與 App Check 呼叫 Gemini，每位使用者每日最多 20 次；每週計畫建議目前仍由本機規則產生。
 
 Firebase 專案尚未完成控制台設定前，Google 登入與 Firestore 讀寫無法使用。請依照 [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md) 啟用 Google 登入、加入 GitHub Pages 網域、建立 Firestore 並發布安全規則。
 

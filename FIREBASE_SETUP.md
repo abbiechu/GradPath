@@ -25,7 +25,15 @@ abbiechu.github.io
 3. 位置建議選 **asia-east1（台灣）**。資料庫位置建立後不能變更。
 4. 建立後開啟 **Rules**，貼上專案內 `firestore.rules` 的內容並按 **Publish**。
 
-安全規則會限制每個 Google 帳戶只能讀寫 `users/{自己的 UID}` 文件。不要改成允許所有人讀寫。
+安全規則會限制每個 Google 帳戶只能讀寫 `users/{自己的 UID}` 文件，以及自己的 `aiUsage` 額度紀錄；每日次數只能逐次增加，且最多 20 次。規則檔更新後，必須在 Console 的 **Rules** 再按一次 **Publish**，GitHub Pages 部署不會自動更新 Firestore 規則。
+
+## 4. 設定 App Check 與 Gemini
+
+1. 在 Firebase Console 開啟 **App Check**，為 GradPath 網頁應用程式註冊 **reCAPTCHA Enterprise**，並使用程式設定的 site key。
+2. 在 App Check 監控頁確認 GradPath 的請求正常後，再依 Firebase Console 指引對 **Cloud Firestore** 與 **Firebase AI Logic** 啟用 enforcement。
+3. GradPath 透過 Firebase AI Logic 呼叫 `gemini-3.5-flash-lite`，前端不放 Gemini API key。範圍整理的每日額度由 Firestore 安全規則保護。
+
+若 App Check 尚未完成註冊或 enforcement 設定，AI 整理可能會失敗；網站會改用本機基本整理，不影響手動確認與儲存。
 
 ## 資料搬移與同步方式
 

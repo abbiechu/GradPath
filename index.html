@@ -7,7 +7,7 @@
   <meta name="description" content="研途 GradPath：以清晰節奏準備研究所考試。">
   <title>研途 GradPath｜研究所考試進度規劃</title>
   <style>[hidden] { display: none !important; }</style>
-  <link rel="stylesheet" href="styles.css?v=20261212-duplicate-target">
+  <link rel="stylesheet" href="styles.css?v=20261212-gemini-scope">
 </head>
 <body>
   <div class="refresh-progress" aria-hidden="true"></div>
@@ -102,7 +102,7 @@
         <section class="screen" data-page="settings" hidden>
           <div class="page-heading"><div><p class="eyebrow">排程上限與休息安排</p><h1>時間與偏好</h1><p class="subheading">設定每天能投入的讀書時數；計畫不會超過此上限。</p></div><button class="button primary" data-action="save-settings">儲存設定</button></div>
           <section class="panel settings-panel"><div class="panel-heading"><div><h2>每週可讀時間</h2><p class="muted small">每一天分別設定可用時數，0 小時即為休息日。</p></div><span class="pill">週上限 <b id="weekly-cap"></b></span></div><div id="availability-fields" class="availability-grid"></div><div class="form-hint">系統排程會遵守你設定的每日上限；若時間不足以排完範圍，會顯示未安排項目供你調整。</div></section>
-          <section class="panel settings-panel"><div class="panel-heading"><div><h2>帳號與雲端資料</h2><p class="muted small">你的計畫同步至此 Google 帳戶。</p></div></div><p class="muted">學校、考試範圍、任務與回報會保存在 Firestore，並在此瀏覽器留有本機備份。AI 範圍整理與調整建議目前仍為模擬功能。</p><button class="button danger-outline" data-action="reset-demo">重設此帳戶的計畫</button></section>
+          <section class="panel settings-panel"><div class="panel-heading"><div><h2>帳號與雲端資料</h2><p class="muted small">你的計畫同步至此 Google 帳戶。</p></div></div><p class="muted">學校、考試範圍、任務與回報會保存在 Firestore，並在此瀏覽器留有本機備份。AI 範圍整理使用 Gemini，每日最多 20 次；每週調整建議仍由本機規則產生。</p><button class="button danger-outline" data-action="reset-demo">重設此帳戶的計畫</button></section>
         </section>
       </div>
       <nav class="mobile-nav" aria-label="手機導覽"><button data-screen="overview" class="active"><span>01</span>總覽</button><button data-screen="plan"><span>02</span>計畫</button><button data-screen="checkin"><span>03</span>回報</button><button data-screen="review"><span>04</span>回顧</button><button data-screen="targets"><span>05</span>學校</button><button data-screen="settings" aria-label="時間與偏好"><span>06</span>設定</button></nav>
@@ -110,10 +110,10 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="app-dialog" class="app-dialog"><form method="dialog"><button class="dialog-close" aria-label="關閉">×</button></form><div id="dialog-content"></div></dialog>
-  <script src="data.js?v=20261212-duplicate-target"></script>
-  <script src="planner.js?v=20261212-duplicate-target"></script>
-  <script src="schools.js?v=20261212-duplicate-target"></script>
-  <script src="target-utils.js?v=20261212-duplicate-target"></script>
-  <script type="module" src="firebase.js?v=20261212-duplicate-target"></script>
+  <script src="data.js?v=20261212-gemini-scope"></script>
+  <script src="planner.js?v=20261212-gemini-scope"></script>
+  <script src="schools.js?v=20261212-gemini-scope"></script>
+  <script src="target-utils.js?v=20261212-gemini-scope"></script>
+  <script type="module" src="firebase.js?v=20261212-gemini-scope"></script>
 </body>
 </html>

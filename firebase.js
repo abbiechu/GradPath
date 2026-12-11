@@ -1,5 +1,15 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import {
+  ReCaptchaEnterpriseProvider,
+  initializeAppCheck
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app-check.js";
+import {
+  getAI,
+  getGenerativeModel,
+  GoogleAIBackend,
+  SchemaType
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-ai.js";
+import {
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -11,6 +21,7 @@ import {
   doc,
   getDoc,
   getFirestore,
+  runTransaction,
   serverTimestamp,
   setDoc
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
@@ -25,9 +36,43 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+let appCheckError = null;
+try {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider("6LcTXUUuAAAAAETiWQFv441ctzTAxWHYPPMBhwfX"),
+    isTokenAutoRefreshEnabled: true
+  });
+} catch (error) {
+  appCheckError = error;
+  console.error("GradPath App Check initialization failed", error);
+}
 const auth = getAuth(app);
 const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
+const ai = getAI(app, { backend: new GoogleAIBackend() });
+const scopeModelFor = subjects => getGenerativeModel(ai, {
+  model: "gemini-3.5-flash-lite",
+  generationConfig: {
+    responseMimeType: "application/json",
+    responseSchema: {
+      type: SchemaType.OBJECT,
+      properties: {
+        chapters: {
+          type: SchemaType.ARRAY,
+          items: {
+            type: SchemaType.OBJECT,
+            properties: {
+              subject: { type: SchemaType.STRING, enum: subjects },
+              name: { type: SchemaType.STRING }
+            },
+            required: ["subject", "name"]
+          }
+        }
+      },
+      required: ["chapters"]
+    }
+  }
+});
 const gate = document.getElementById("auth-gate");
 const appShell = document.getElementById("app-shell");
 const signInButton = document.getElementById("google-signin");
@@ -119,12 +164,54 @@ function queueWrite(value) {
   writeTimer = setTimeout(() => { flushNow().catch(() => {}); }, 450);
 }
 
+function taipeiDateKey() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+async function reserveDailyAiUsage() {
+  if (!activeUser) throw new Error("AI_AUTH_REQUIRED");
+  if (appCheckError) throw appCheckError;
+  const usageRef = doc(db, "users", activeUser.uid, "aiUsage", taipeiDateKey());
+  await runTransaction(db, async transaction => {
+    const usage = await transaction.get(usageRef);
+    const count = usage.exists() ? usage.data()?.count : 0;
+    if (!Number.isInteger(count) || count < 0 || count > 20) throw new Error("AI_USAGE_INVALID");
+    if (count >= 20) throw new Error("AI_DAILY_LIMIT");
+    transaction.set(usageRef, { count: count + 1 });
+  });
+}
+
+window.GradPathAI = {
+  async organizeScope(scopeText, subjects) {
+    await reserveDailyAiUsage();
+    const prompt = [
+      "請整理研究所考試範圍，僅依使用者提供的內容抽取章節，不要自行新增、推測或解釋章節。",
+      `目前考科清單：${JSON.stringify(subjects)}`,
+      "每個章節只能使用清單中的一個 subject；無法判斷時使用清單第一個科目。",
+      "name 只保留章節名稱，去除標題編號與多餘空白。相同科目中的重複章節只回傳一次。",
+      "請依 response schema 回傳 JSON。",
+      "考試範圍：",
+      scopeText
+    ].join("\n");
+    const result = await scopeModelFor(subjects).generateContent(prompt);
+    const responseText = typeof result.response.text === "function" ? result.response.text() : result.response.text;
+    return JSON.parse(responseText);
+  }
+};
+
 window.GradPathCloud = { queueWrite, flushNow };
 
 function loadApplication() {
   if (document.querySelector("script[data-gradpath-app]")) return;
   const script = document.createElement("script");
-  script.src = "app.js?v=20261212-duplicate-target";
+  script.src = "app.js?v=20261212-gemini-scope";
   script.dataset.gradpathApp = "true";
   script.onerror = () => setAuthMessage("GradPath 介面載入失敗，請重新整理頁面再試。資料不會因此被清除。");
   document.body.append(script);
