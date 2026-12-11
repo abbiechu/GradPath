@@ -1,6 +1,7 @@
 (() => {
   const Store=window.GradPathStore;
   const Planner=window.GradPathPlanner;
+  const TargetUtils=window.GradPathTargetUtils;
   const state=Store.storage.load();
   const sampleSchoolLabels={'頂大示範校':'示範學校 A','中字輩示範校':'示範學校 B'};
   let migratedSampleSchools=false;
@@ -120,7 +121,7 @@
     const subjectText=target?(target.subjects||[]).map(subject=>`${subject}, ${Number(target.subjectWeights?.[subject]||0)}`).join('\n'):'資料庫系統, 40\n統計學, 35\n管理資訊系統, 25';
     const presets=Array.isArray(window.GRADPATH_SCHOOLS)?window.GRADPATH_SCHOOLS:[];
     const presetValue=preset=>`${preset.school}｜${preset.department}`;
-    const schoolOptions=presets.map(preset=>`<option value="${esc(presetValue(preset))}"></option>`).join('');
+    const schoolOptions=presets.map(preset=>{const value=presetValue(preset),added=TargetUtils.isDuplicateTarget(state.targets,preset.school,preset.department),marker=added?'（已加入）':'';return `<option value="${esc(value)}"${marker?` label="${marker}"`:''}>${esc(`${value}${marker}`)}</option>`;}).join('');
     const targetFields=target?'':`<div class="form-field"><label for="target-school">學校</label><input id="target-school" name="school" list="school-presets" required autocomplete="off" placeholder="輸入或選擇學校與系所"><datalist id="school-presets">${schoolOptions}</datalist><p class="form-hint">可直接輸入學校，或從清單選擇「學校｜系所」。</p></div><div class="form-field"><label for="target-department">校系</label><input id="target-department" name="department" required value="資訊管理學系"></div><div class="form-field"><label for="target-exam">考試日期 <span id="school-estimated-badge" class="school-estimate-badge" hidden>預估</span></label><input id="target-exam" name="examDate" required type="date" min="${todayKey()}"></div><div id="school-preset-info" class="school-data-info" hidden></div>`;
     showDialog(`<h2 class="dialog-title">${target?'整理考試範圍':'新增報考學校'}</h2><p class="dialog-description">${target?'貼上該校章節範圍，也可編輯考科與配分；確認後才會儲存變更。':'直接輸入學校名稱，不必先選頂大或中字輩分類。相同章節可經確認後共用。'}</p><form id="target-form" data-kind="target" data-id="${esc(targetId||'')}"><div class="form-grid">${targetFields}<div class="form-field full"><label for="target-subjects">考科與配分（每行「科目名稱, 配分百分比」，合計 100）</label><textarea id="target-subjects" name="subjects" required placeholder="資料庫系統, 40\n統計學, 35\n管理資訊系統, 25">${esc(subjectText)}</textarea><p class="form-hint">可直接修改考科名稱與配分，新增科目請另起一行；配分總和須為 100%。</p></div><div class="form-field full"><label for="scope-text">考試範圍</label><textarea id="scope-text" name="scope" placeholder="每行輸入一個章節，也可在行首指定科目\n例如：資料庫系統：資料庫正規化與函數相依\n統計學: 抽樣分配與估計"></textarea></div></div><div id="parse-preview"></div><div class="dialog-actions"><button class="button" type="button" data-action="parse-scope">✦ 整理範圍</button><button class="button primary" type="submit">${target?'儲存考科並加入章節':'新增學校'}</button></div></form>`);
     if(!target){
@@ -164,15 +165,16 @@
   }
   function submitTarget(form){
     const fd=new FormData(form),targetId=form.dataset.id,target=targetById(targetId);
+    const schoolValue=String(fd.get('school')||'').trim(),preset=Array.isArray(window.GRADPATH_SCHOOLS)?window.GRADPATH_SCHOOLS.find(item=>`${item.school}｜${item.department}`===schoolValue):null,school=preset?.school||schoolValue,department=String(fd.get('department')||'').trim();
+    if(!target&&TargetUtils.isDuplicateTarget(state.targets,school,department)){toast('這個校系已在你的報考清單中');return;}
     const subjectRows=parseSubjectLines(String(fd.get('subjects')||'')),total=subjectRows.reduce((sum,row)=>sum+row.weight,0),uniqueSubjects=new Set(subjectRows.map(row=>row.name));
     if(!subjectRows.length||uniqueSubjects.size!==subjectRows.length||subjectRows.some(row=>row.weight<=0)||total!==100){toast('請填寫不重複的考科，每科配分須大於 0 且合計 100%');return;}
-    const schoolValue=String(fd.get('school')||'').trim(),preset=Array.isArray(window.GRADPATH_SCHOOLS)?window.GRADPATH_SCHOOLS.find(item=>`${item.school}｜${item.department}`===schoolValue):null,school=preset?.school||schoolValue;
     if(!target&&!school){toast('請輸入學校名稱');return;}
     if(!target&&parsedChapters.length&&!parsedChapters.some(ch=>ch.selected)){toast('請至少確認一個整理後的章節，或清除範圍文字後再新增學校');return;}
     const subjects=subjectRows.map(row=>row.name),subjectWeights=Object.fromEntries(subjectRows.map(row=>[row.name,row.weight]));
     let goal=target;
     if(target){target.subjects=subjects;target.subjectWeights=subjectWeights;}
-    else{goal={id:`goal-${Date.now()}`,name:school,school,department:String(fd.get('department')).trim(),examDate:String(fd.get('examDate')),subjects,subjectWeights,color:state.targets.length%2?'teal':'blue'};state.targets.push(goal);}
+    else{goal={id:`goal-${Date.now()}`,name:school,school,department,examDate:String(fd.get('examDate')),subjects,subjectWeights,color:state.targets.length%2?'teal':'blue'};state.targets.push(goal);}
     if(parsedChapters.length){parsedChapters.forEach(ch=>{if(!ch.selected)return;let existing=state.chapters.find(c=>c.subject===ch.subject&&c.name.trim().toLowerCase()===ch.name.trim().toLowerCase());if(existing){if(!existing.goalIds.includes(goal.id))existing.goalIds.push(goal.id);}else state.chapters.push({id:`chapter-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,subject:ch.subject,name:ch.name,familiarity:0,goalIds:[goal.id],priority:2});});}
     save();closeDialog();render();toast(target?'考科與考試範圍已儲存':'考試目標已建立');if(!state.tasks.length&&state.chapters.length)go('plan');
   }
