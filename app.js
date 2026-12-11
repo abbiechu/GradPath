@@ -117,25 +117,42 @@
 
   function openTargetDialog(targetId=null){
     const target=targetById(targetId);parsedChapters=[];
-    showDialog(`<h2 class="dialog-title">${target?'新增考試範圍':'新增報考學校'}</h2><p class="dialog-description">${target?'貼上該校的章節範圍，模擬整理後由你確認，再加入讀書計畫。':'直接輸入學校名稱，不必先選頂大或中字輩分類。相同章節可經確認後共用。'}</p><form id="target-form" data-kind="target" data-id="${esc(targetId||'')}"><div class="form-grid">${target?'':`<div class="form-field"><label for="target-school">學校</label><input id="target-school" name="school" required placeholder="例如：國立臺灣大學"></div><div class="form-field"><label for="target-department">校系</label><input id="target-department" name="department" required value="資訊管理學系"></div><div class="form-field"><label for="target-exam">考試日期</label><input id="target-exam" name="examDate" required type="date" min="${todayKey()}"></div><div class="form-field full"><label for="target-subjects">考科與配分（每行「科目名稱, 配分百分比」，合計 100）</label><textarea id="target-subjects" name="subjects" required placeholder="資料庫系統, 40\n統計學, 35\n管理資訊系統, 25">資料庫系統, 40\n統計學, 35\n管理資訊系統, 25</textarea></div>`}<div class="form-field full"><label for="scope-text">考試範圍</label><textarea id="scope-text" name="scope" placeholder="每行輸入一個章節，或直接貼上考試範圍文字\n例如：資料庫正規化與函數相依\n交易處理與並行控制"></textarea></div></div><div id="parse-preview"></div><div class="dialog-actions"><button class="button" type="button" data-action="parse-scope">✦ 整理範圍</button><button class="button primary" type="submit">${target?'確認並加入章節':'新增學校'}</button></div></form>`);
+    const subjectText=target?(target.subjects||[]).map(subject=>`${subject}, ${Number(target.subjectWeights?.[subject]||0)}`).join('\n'):'資料庫系統, 40\n統計學, 35\n管理資訊系統, 25';
+    showDialog(`<h2 class="dialog-title">${target?'整理考試範圍':'新增報考學校'}</h2><p class="dialog-description">${target?'貼上該校章節範圍，也可編輯考科與配分；確認後才會儲存變更。':'直接輸入學校名稱，不必先選頂大或中字輩分類。相同章節可經確認後共用。'}</p><form id="target-form" data-kind="target" data-id="${esc(targetId||'')}"><div class="form-grid">${target?'':`<div class="form-field"><label for="target-school">學校</label><input id="target-school" name="school" required placeholder="例如：國立臺灣大學"></div><div class="form-field"><label for="target-department">校系</label><input id="target-department" name="department" required value="資訊管理學系"></div><div class="form-field"><label for="target-exam">考試日期</label><input id="target-exam" name="examDate" required type="date" min="${todayKey()}"></div>`}<div class="form-field full"><label for="target-subjects">考科與配分（每行「科目名稱, 配分百分比」，合計 100）</label><textarea id="target-subjects" name="subjects" required placeholder="資料庫系統, 40\n統計學, 35\n管理資訊系統, 25">${esc(subjectText)}</textarea><p class="form-hint">可直接修改考科名稱與配分，新增科目請另起一行；配分總和須為 100%。</p></div><div class="form-field full"><label for="scope-text">考試範圍</label><textarea id="scope-text" name="scope" placeholder="每行輸入一個章節，也可在行首指定科目\n例如：資料庫系統：資料庫正規化與函數相依\n統計學: 抽樣分配與估計"></textarea></div></div><div id="parse-preview"></div><div class="dialog-actions"><button class="button" type="button" data-action="parse-scope">✦ 整理範圍</button><button class="button primary" type="submit">${target?'儲存考科並加入章節':'新增學校'}</button></div></form>`);
   }
   function parseSubjectLines(text){
     return text.split(/[\n\r]+/).map(line=>line.trim()).filter(Boolean).map(line=>{const parts=line.split(/[,，:：\t]/).map(x=>x.trim()).filter(Boolean);const score=Number(parts[parts.length-1]);const name=Number.isFinite(score)?parts.slice(0,-1).join(' '):parts.join(' ');return {name,weight:Number.isFinite(score)?score:0};}).filter(x=>x.name);
   }
   function parseScope(text,subjects){
-    const lines=text.split(/[\n\r,，;；、]+/).map(s=>s.replace(/^\s*(?:[-*•]|\d+[.)、．]|第\s*\d+\s*[章節])\s*/,'').trim()).filter(s=>s.length>1);
-    const clean=[...new Set(lines)].slice(0,80);return clean.map((name,i)=>({name,subject:subjects[i%Math.max(1,subjects.length)]||subjects[0]||'未分類',selected:true}));
+    const cleanLine=value=>value.replace(/^\s*(?:[-*•]|\d+[.)、．]|第\s*\d+\s*[章節])\s*/,'').trim();
+    const knownSubjects=[...new Set(subjects.map(subject=>subject.trim()).filter(Boolean))];
+    const lines=text.split(/[\n\r,，;；、]+/).map(line=>{
+      const trimmed=line.trim(),prefix=trimmed.match(/^([^:：]+)\s*[:：]\s*(.+)$/);
+      const explicit=prefix&&knownSubjects.find(subject=>subject===prefix[1].trim());
+      const name=cleanLine(explicit?prefix[2]:trimmed);
+      const inferred=knownSubjects.slice().sort((a,b)=>b.length-a.length).find(subject=>name.toLocaleLowerCase().includes(subject.toLocaleLowerCase()));
+      return {name,subject:explicit||inferred||knownSubjects[0]||'未分類',selected:true};
+    }).filter(chapter=>chapter.name.length>1);
+    const unique=[...new Map(lines.map(chapter=>[`${chapter.subject}\u0000${chapter.name.toLocaleLowerCase()}`,chapter])).values()];
+    return unique.slice(0,80);
   }
   function renderParsedPreview(){
     const host=$('#parse-preview');if(!parsedChapters.length){host.innerHTML='';return;}
-    const form=$('#target-form'),subjects=form?.dataset.id?targetById(form.dataset.id)?.subjects||[]:parseSubjectLines(String($('#target-subjects')?.value||'')).map(x=>x.name);
+    const subjects=[...new Set(parseSubjectLines(String($('#target-subjects')?.value||'')).map(x=>x.name))];
     host.innerHTML=`<div class="form-hint">模擬 AI 整理結果・確認後才會納入計畫。請核對章節所屬科目；可能共用的章節仍須由你確認。</div><div class="chapter-preview">${parsedChapters.map((c,i)=>{const match=state.chapters.find(x=>x.subject===c.subject&&x.name.trim().toLowerCase()===c.name.trim().toLowerCase());return `<div class="chapter-row"><label class="chapter-name"><input type="checkbox" data-chapter-index="${i}" ${c.selected?'checked':''}><span>${esc(c.name)}</span></label><select class="parse-subject-select" data-chapter-subject="${i}" aria-label="${esc(c.name)} 所屬科目">${subjects.map(s=>`<option ${s===c.subject?'selected':''}>${esc(s)}</option>`).join('')}</select><small>${match?'可能共用':''}</small></div>`;}).join('')}</div>`;
   }
   function submitTarget(form){
-    const fd=new FormData(form),targetId=form.dataset.id;const target=targetById(targetId);let subjects=target?[...target.subjects]:[];let goal=target;
-    if(!target){const subjectRows=parseSubjectLines(String(fd.get('subjects')||''));const total=subjectRows.reduce((sum,row)=>sum+row.weight,0);const uniqueSubjects=new Set(subjectRows.map(row=>row.name));const school=String(fd.get('school')||'').trim();if(!school){toast('請輸入學校名稱');return;}if(!subjectRows.length||uniqueSubjects.size!==subjectRows.length||subjectRows.some(row=>row.weight<=0)||total!==100){toast('請填寫不重複的考科，每科配分須大於 0 且合計 100%');return;}if(parsedChapters.length&&!parsedChapters.some(ch=>ch.selected)){toast('請至少確認一個整理後的章節，或清除範圍文字後再新增學校');return;}subjects=subjectRows.map(row=>row.name);const subjectWeights=Object.fromEntries(subjectRows.map(row=>[row.name,row.weight]));goal={id:`goal-${Date.now()}`,name:school,school,department:String(fd.get('department')).trim(),examDate:String(fd.get('examDate')),subjects,subjectWeights,color:state.targets.length%2?'teal':'blue'};state.targets.push(goal);}
+    const fd=new FormData(form),targetId=form.dataset.id,target=targetById(targetId);
+    const subjectRows=parseSubjectLines(String(fd.get('subjects')||'')),total=subjectRows.reduce((sum,row)=>sum+row.weight,0),uniqueSubjects=new Set(subjectRows.map(row=>row.name));
+    if(!subjectRows.length||uniqueSubjects.size!==subjectRows.length||subjectRows.some(row=>row.weight<=0)||total!==100){toast('請填寫不重複的考科，每科配分須大於 0 且合計 100%');return;}
+    const school=String(fd.get('school')||'').trim();if(!target&&!school){toast('請輸入學校名稱');return;}
+    if(!target&&parsedChapters.length&&!parsedChapters.some(ch=>ch.selected)){toast('請至少確認一個整理後的章節，或清除範圍文字後再新增學校');return;}
+    const subjects=subjectRows.map(row=>row.name),subjectWeights=Object.fromEntries(subjectRows.map(row=>[row.name,row.weight]));
+    let goal=target;
+    if(target){target.subjects=subjects;target.subjectWeights=subjectWeights;}
+    else{goal={id:`goal-${Date.now()}`,name:school,school,department:String(fd.get('department')).trim(),examDate:String(fd.get('examDate')),subjects,subjectWeights,color:state.targets.length%2?'teal':'blue'};state.targets.push(goal);}
     if(parsedChapters.length){parsedChapters.forEach(ch=>{if(!ch.selected)return;let existing=state.chapters.find(c=>c.subject===ch.subject&&c.name.trim().toLowerCase()===ch.name.trim().toLowerCase());if(existing){if(!existing.goalIds.includes(goal.id))existing.goalIds.push(goal.id);}else state.chapters.push({id:`chapter-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,subject:ch.subject,name:ch.name,familiarity:0,goalIds:[goal.id],priority:2});});}
-    save();closeDialog();render();toast(target?'考試範圍已加入':'考試目標已建立');if(!state.tasks.length&&state.chapters.length)go('plan');
+    save();closeDialog();render();toast(target?'考科與考試範圍已儲存':'考試目標已建立');if(!state.tasks.length&&state.chapters.length)go('plan');
   }
   function openTaskDialog(taskId=null){
     if(!state.chapters.length){toast('請先新增學校並確認考試範圍，再建立讀書任務');go('targets');return;}
@@ -191,7 +208,7 @@
     state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:before});state.tasks=restored;state.planVersion++;save();closeDialog();render();toast(`已回復版本 v${entry.version}，並建立新版本`);
   }
   function showNotifications(){const reminders=[];if(tasksOn(todayKey()).some(t=>!t.done))reminders.push('<div class="reminder"><span class="reminder-icon">✓</span><div><b>完成今日學習回報</b><span>更新任務狀態與熟悉度</span></div></div>');reminders.push('<div class="reminder"><span class="reminder-icon">↺</span><div><b>本週進度回顧</b><span>檢視未完成任務與下一週安排</span></div></div>');showDialog(`<h2 class="dialog-title">站內提醒</h2><p class="dialog-description">提醒只會顯示在 GradPath 網站內。</p><div class="reminder-list">${reminders.join('')}</div><div class="dialog-actions"><button class="button" data-action="close-dialog">完成</button></div>`);}
-  function parseScopeFromDialog(){const form=$('#target-form'),text=$('#scope-text')?.value||'';const subjects=form?.dataset.id?targetById(form.dataset.id)?.subjects||[]:parseSubjectLines(String($('#target-subjects')?.value||'')).map(x=>x.name);if(!text.trim()){toast('請先貼上或輸入考試範圍');return;}parsedChapters=parseScope(text,subjects);renderParsedPreview();toast(`整理出 ${parsedChapters.length} 個待確認章節`);}
+  function parseScopeFromDialog(){const text=$('#scope-text')?.value||'',subjects=[...new Set(parseSubjectLines(String($('#target-subjects')?.value||'')).map(x=>x.name))];if(!text.trim()){toast('請先貼上或輸入考試範圍');return;}if(!subjects.length){toast('請先設定至少一個考科');return;}parsedChapters=parseScope(text,subjects);renderParsedPreview();toast(`整理出 ${parsedChapters.length} 個待確認章節`);}
 
   document.addEventListener('click',event=>{
     const nav=event.target.closest('[data-screen]');if(nav){event.preventDefault();go(nav.dataset.screen);return;}
@@ -213,6 +230,7 @@
   document.addEventListener('change',event=>{
     if(event.target.matches('[data-chapter-index]')){const index=Number(event.target.dataset.chapterIndex);if(parsedChapters[index])parsedChapters[index].selected=event.target.checked;}
     if(event.target.matches('[data-chapter-subject]')){const index=Number(event.target.dataset.chapterSubject);if(parsedChapters[index])parsedChapters[index].subject=event.target.value;renderParsedPreview();}
+    if(event.target.id==='target-subjects'){const subjects=[...new Set(parseSubjectLines(event.target.value).map(x=>x.name))];parsedChapters.forEach(chapter=>{if(!subjects.includes(chapter.subject))chapter.subject=subjects.find(subject=>chapter.name.toLocaleLowerCase().includes(subject.toLocaleLowerCase()))||subjects[0]||'未分類';});renderParsedPreview();}
     if(event.target.id==='goal-filter')renderPlan();
   });
   document.addEventListener('submit',event=>{const form=event.target;if(form.id==='target-form'){event.preventDefault();submitTarget(form);}if(form.id==='task-form'){event.preventDefault();saveTask(form);}});
