@@ -537,6 +537,11 @@ textarea:focus-visible {
 .form-field input, .form-field select, .form-field textarea { width: 100%; border: 1px solid var(--line-strong); border-radius: 2px; padding: 10px 11px; background: #fffefa; color: var(--ink); font-size: 13px; }
 .form-field input, .form-field select { min-height: 39px; }
 .form-field textarea { min-height: 100px; resize: vertical; }
+.school-estimate-badge { display: inline-block; margin-left: 5px; border: 1px solid #d8c89b; padding: 1px 6px; color: var(--ochre); font-size: 10px; font-weight: 600; vertical-align: 1px; }
+.school-data-info { grid-column: 1 / -1; border-left: 2px solid var(--ochre); padding: 10px 12px; background: var(--ochre-soft); color: var(--ink); font-size: 11px; line-height: 1.65; }
+.school-data-info p { margin: 0 0 6px; }
+.school-data-info p:last-of-type { margin-bottom: 5px; }
+.school-data-info a { color: var(--pine); font-weight: 700; text-underline-offset: 2px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 17px; }
 .chapter-preview { max-height: 230px; overflow: auto; margin-top: 11px; border: 1px solid var(--line); padding: 8px; }
 .chapter-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, auto) auto; align-items: center; gap: 9px; border-bottom: 1px solid var(--line); padding: 8px 5px; font-size: 11px; }
