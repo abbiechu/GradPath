@@ -554,6 +554,8 @@ textarea:focus-visible {
 .history-row .pill { display: inline-flex; }
 .history-row.current { margin-bottom: 6px; border: 1px solid var(--line); padding: 11px; background: #f1f0e8; }
 .history-row.current .pill { display: inline-flex; border-color: #b7c9b9; background: var(--green-soft); color: var(--green); }
+.archived-task-history { margin-top: 22px; }
+.archived-task-history h3 { margin: 0 0 4px; font-size: 13px; }
 .mobile-nav { display: none; }
 .icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 

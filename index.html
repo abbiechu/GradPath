@@ -7,7 +7,7 @@
   <meta name="description" content="研途 GradPath：以清晰節奏準備研究所考試。">
   <title>研途 GradPath｜研究所考試進度規劃</title>
   <style>[hidden] { display: none !important; }</style>
-  <link rel="stylesheet" href="styles.css?v=20261212-revision-sync">
+  <link rel="stylesheet" href="styles.css?v=20261212-empty-schools">
 </head>
 <body>
   <div class="refresh-progress" aria-hidden="true"></div>
@@ -54,6 +54,7 @@
       <div class="page-content" id="page-content">
         <section class="screen" data-page="overview">
           <div class="page-heading"><div><p class="eyebrow" id="today-label"></p><h1>早安，<span id="greeting-name">同學</span></h1><p class="subheading">把今天的重點做好，穩穩走向你的研究所目標。</p></div><button class="button primary" data-screen="plan">查看本週計畫 <span>→</span></button></div>
+          <div id="overview-no-targets" data-no-targets hidden></div>
           <div class="kpi-grid">
             <article class="kpi-card"><div class="kpi-label">本週任務完成<span class="kpi-icon green">✓</span></div><strong id="weekly-completion" class="kpi-value">0%</strong><p id="weekly-count" class="muted small"></p><div class="progress"><span id="weekly-progress"></span></div></article>
             <article class="kpi-card"><div class="kpi-label">本週排定時數<span class="kpi-icon blue">◷</span></div><strong id="weekly-hours" class="kpi-value">0 小時</strong><p class="muted small">依照你的可讀時間安排</p></article>
@@ -73,13 +74,14 @@
         </section>
 
         <section class="screen" data-page="targets" hidden>
-          <div class="page-heading"><div><p class="eyebrow">考試日期、考科與範圍集中管理</p><h1>報考學校</h1><p class="subheading">分別設定各校考試資訊；確認相同章節後，可共用同一項讀書任務。</p></div><button class="button primary" data-action="add-target">＋ 新增學校</button></div>
+          <div class="page-heading"><div><p class="eyebrow">考試日期、考科與範圍集中管理</p><h1>報考學校</h1><p class="subheading">從清單選擇學校，或自行輸入；分別設定考試資訊，確認相同章節後可共用讀書任務。</p></div><button class="button primary" data-action="add-target">＋ 新增學校</button></div>
           <div id="targets-page-list" class="target-cards"></div>
           <section class="panel callout-note"><b>共用章節的處理方式</b><p class="muted">系統會比對章節名稱並提出可能重複項目；只有經你確認的章節才會共用。相似但不同的內容會保留為不同章節。</p></section>
         </section>
 
         <section class="screen" data-page="plan" hidden>
           <div class="page-heading"><div><p class="eyebrow">每週安排・每日行動</p><h1>讀書計畫</h1><p class="subheading">每日任務依可讀時間安排，休息日保留空白。</p></div><div class="heading-actions"><button class="button" data-screen="review">檢視調整建議</button><button class="button primary" data-action="generate-plan">重新產生計畫</button></div></div>
+          <div id="plan-no-targets" data-no-targets hidden></div>
           <div class="plan-toolbar"><div class="date-switch"><button class="icon-button" data-action="previous-week" aria-label="前一週">‹</button><b id="plan-range"></b><button class="icon-button" data-action="next-week" aria-label="下一週">›</button><button class="button compact" data-action="this-week">本週</button></div><div class="toolbar-actions"><select id="goal-filter" aria-label="依學校篩選"><option value="all">所有學校</option></select><div class="segmented" role="group" aria-label="計畫檢視方式"><button data-view="month">月</button><button data-view="week" class="selected">週</button><button data-view="day">日</button></div><button class="button compact" data-action="plan-history">版本紀錄</button><button class="button compact" data-action="add-task">＋ 新增任務</button></div></div>
           <div id="plan-calendar" class="plan-calendar"></div>
           <div id="plan-summary" class="plan-summary"></div>
@@ -87,6 +89,7 @@
 
         <section class="screen" data-page="checkin" hidden>
           <div class="page-heading"><div><p class="eyebrow" id="checkin-date-label"></p><h1>每日回報</h1><p class="subheading">完成狀況會保留下來，熟悉度可協助後續安排複習。</p></div><button class="button" data-screen="plan">查看完整計畫</button></div>
+          <div id="checkin-no-targets" data-no-targets hidden></div>
           <div class="checkin-layout"><section class="panel"><div class="panel-heading"><div><h2>今天的學習任務</h2><p id="checkin-counter" class="muted small"></p></div><span id="checkin-pill" class="pill"></span></div><div id="checkin-tasks" class="checkin-tasks"></div><label class="field-label" for="daily-note">今天的備註 <span class="muted">（選填）</span></label><textarea id="daily-note" class="textarea" placeholder="記下卡住的地方或想留給明天的提醒…"></textarea><p class="form-hint">完成狀態與熟悉度會自動保存；備註儲存後會同步到此 Google 帳戶。</p><button class="button primary full-width" data-action="save-checkin">儲存今日回報</button></section>
             <div class="stack"><section class="panel"><div class="panel-heading"><h2>今日進度</h2><span class="kpi-icon green">✓</span></div><strong id="checkin-percent" class="large-number">0%</strong><span class="muted small"> 任務完成率</span><div class="progress"><span id="checkin-progress"></span></div><p id="checkin-progress-caption" class="muted small spread"></p></section><section class="panel"><div class="panel-heading"><h2>回報如何幫助計畫</h2><span class="kpi-icon blue">✦</span></div><div class="info-list"><p><b>熟悉度會影響後續複習</b><span>分數較低的章節會優先出現在調整建議中。</span></p><p><b>你的計畫由你決定</b><span>每週回顧時先預覽整份建議，再選擇採用或忽略。</span></p></div></section></div>
           </div>
@@ -94,6 +97,7 @@
 
         <section class="screen" data-page="review" hidden>
           <div class="page-heading"><div><p class="eyebrow">每週回顧・計畫版本 <span id="version-label"></span></p><h1>把下週排得更適合你</h1><p class="subheading">根據完成回報、熟悉度與可讀時數，預覽整份調整建議。</p></div><button class="button" data-screen="plan">返回讀書計畫</button></div>
+          <div id="review-no-targets" data-no-targets hidden></div>
           <div class="review-stats" id="review-stats"></div>
           <div class="review-layout"><section class="panel"><div class="panel-heading"><div><h2>調整建議預覽</h2><p class="muted small">只調整逾期未完成任務；今天與未到期任務保留原安排。</p></div><span class="pill ai-pill">模擬建議</span></div><div id="review-callout" class="review-callout"></div><p id="review-refresh-meta" class="review-refresh-meta" role="status" aria-live="polite">尚未手動重新計算建議</p><div id="review-changes" class="review-changes"></div><div class="action-row"><button class="button" data-action="refresh-review">重新計算建議</button><button class="button" data-action="ignore-review">忽略建議</button><button class="button primary" data-action="accept-review">採用整份調整</button></div></section><div class="stack"><section class="panel"><div class="panel-heading"><h2>調整原因</h2><span class="kpi-icon amber">i</span></div><div id="review-reasons" class="reason-list"></div></section><section class="panel"><div class="panel-heading"><h2>採用後的紀錄</h2><span class="kpi-icon green">↺</span></div><div class="info-list"><p><b>保留原計畫版本</b><span>每次採用調整都會新增版本紀錄。</span></p><p><b>已完成回報不會被重算覆蓋</b><span>完成狀態與熟悉度將持續保留。</span></p></div></section></div></div>
         </section>
@@ -101,7 +105,7 @@
         <section class="screen" data-page="settings" hidden>
           <div class="page-heading"><div><p class="eyebrow">排程上限與休息安排</p><h1>時間與偏好</h1><p class="subheading">設定每天能投入的讀書時數；計畫不會超過此上限。</p></div><button class="button primary" data-action="save-settings">儲存設定</button></div>
           <section class="panel settings-panel"><div class="panel-heading"><div><h2>每週可讀時間</h2><p class="muted small">每一天分別設定可用時數，0 小時即為休息日。</p></div><span class="pill">週上限 <b id="weekly-cap"></b></span></div><div id="availability-fields" class="availability-grid"></div><div class="form-hint">系統排程會遵守你設定的每日上限；若時間不足以排完範圍，會顯示未安排項目供你調整。</div></section>
-          <section class="panel settings-panel"><div class="panel-heading"><div><h2>帳號與雲端資料</h2><p class="muted small">你的計畫同步至此 Google 帳戶。</p></div></div><p class="muted">學校、考試範圍、任務與回報會保存在 Firestore，並在此瀏覽器留有本機備份。AI 範圍整理使用 Gemini，每日最多 20 次；每週調整建議仍由本機規則產生。</p><button class="button danger-outline" data-action="reset-demo">重設此帳戶的計畫</button></section>
+          <section class="panel settings-panel"><div class="panel-heading"><div><h2>帳號與雲端資料</h2><p class="muted small">你的計畫同步至此 Google 帳戶。</p></div></div><p class="muted">學校、考試範圍、任務與回報會保存在 Firestore，並在此瀏覽器留有本機備份。AI 範圍整理使用 Gemini，每日最多 20 次；每週調整建議仍由本機規則產生。</p><button class="button danger-outline" data-action="reset-demo">清除此帳戶的計畫</button></section>
         </section>
       </div>
       <nav class="mobile-nav" aria-label="手機導覽"><button data-screen="overview" class="active"><span>01</span>總覽</button><button data-screen="plan"><span>02</span>計畫</button><button data-screen="checkin"><span>03</span>回報</button><button data-screen="review"><span>04</span>回顧</button><button data-screen="targets"><span>05</span>學校</button><button data-screen="settings" aria-label="時間與偏好"><span>06</span>設定</button></nav>
@@ -109,10 +113,10 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="app-dialog" class="app-dialog"><form method="dialog"><button class="dialog-close" aria-label="關閉">×</button></form><div id="dialog-content"></div></dialog>
-  <script src="data.js?v=20261212-revision-sync"></script>
-  <script src="planner.js?v=20261212-revision-sync"></script>
-  <script src="schools.js?v=20261212-revision-sync"></script>
-  <script src="target-utils.js?v=20261212-revision-sync"></script>
-  <script type="module" src="firebase.js?v=20261212-revision-sync"></script>
+  <script src="data.js?v=20261212-empty-schools"></script>
+  <script src="planner.js?v=20261212-empty-schools"></script>
+  <script src="schools.js?v=20261212-empty-schools"></script>
+  <script src="target-utils.js?v=20261212-empty-schools"></script>
+  <script type="module" src="firebase.js?v=20261212-empty-schools"></script>
 </body>
 </html>
