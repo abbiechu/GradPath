@@ -10,8 +10,8 @@
     const examOne=new Date(today);examOne.setDate(examOne.getDate()+92);
     const examTwo=new Date(today);examTwo.setDate(examTwo.getDate()+127);
     const targets=[
-      {id:'goal-top',name:'頂大目標',school:'頂大示範校',department:'資訊管理學系',examDate:dateKey(examOne),color:'blue',subjects:['資料庫系統','統計學','管理資訊系統'],subjectWeights:{'資料庫系統':40,'統計學':35,'管理資訊系統':25}},
-      {id:'goal-mid',name:'中字輩目標',school:'中字輩示範校',department:'資訊管理學系',examDate:dateKey(examTwo),color:'teal',subjects:['資料庫系統','統計學','管理資訊系統'],subjectWeights:{'資料庫系統':35,'統計學':35,'管理資訊系統':30}}
+      {id:'goal-top',name:'示範學校 A',school:'示範學校 A',department:'資訊管理學系',examDate:dateKey(examOne),color:'blue',subjects:['資料庫系統','統計學','管理資訊系統'],subjectWeights:{'資料庫系統':40,'統計學':35,'管理資訊系統':25}},
+      {id:'goal-mid',name:'示範學校 B',school:'示範學校 B',department:'資訊管理學系',examDate:dateKey(examTwo),color:'teal',subjects:['資料庫系統','統計學','管理資訊系統'],subjectWeights:{'資料庫系統':35,'統計學':35,'管理資訊系統':30}}
     ];
     const chapters=[
       {id:'c-db-norm',subject:'資料庫系統',name:'正規化與函數相依',familiarity:3,goalIds:['goal-top','goal-mid'],priority:1},

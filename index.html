@@ -20,10 +20,10 @@
         <button data-screen="plan" class="nav-item"><span class="nav-icon">▣</span>讀書計畫</button>
         <button data-screen="checkin" class="nav-item"><span class="nav-icon">✓</span>每日回報</button>
         <button data-screen="review" class="nav-item"><span class="nav-icon">✦</span>每週回顧</button>
-        <button data-screen="targets" class="nav-item"><span class="nav-icon">◎</span>考試目標</button>
+        <button data-screen="targets" class="nav-item"><span class="nav-icon">◎</span>報考學校</button>
       </nav>
       <div class="side-divider"></div>
-      <div class="nav-caption side-target-heading">我的考試目標 <button class="text-button light" data-action="add-target" aria-label="新增考試目標">＋</button></div>
+      <div class="nav-caption side-target-heading">我的學校 <button class="text-button light" data-action="add-target" aria-label="新增學校">＋</button></div>
       <div id="sidebar-targets" class="sidebar-targets"></div>
       <div class="sidebar-spacer"></div>
       <button class="nav-item side-settings" data-screen="settings"><span class="nav-icon">⚙</span>時間與偏好</button>
@@ -49,29 +49,29 @@
               <section class="panel"><div class="panel-heading"><div><h2>本週節奏</h2><p class="muted small">每日安排與休息日一覽</p></div><button class="link-button" data-screen="plan">完整計畫 →</button></div><div id="week-strip" class="week-strip"></div></section>
             </div>
             <div class="stack">
-              <section class="panel"><div class="panel-heading"><div><h2>報考目標</h2><p class="muted small">多校準備，共用章節一起推進</p></div><button class="text-button" data-action="add-target" aria-label="新增報考目標">＋</button></div><div id="goal-list" class="goal-list"></div></section>
-              <section class="focus-card"><div class="focus-label">✦ 本週優先複習</div><h3 id="focus-title">先建立你的讀書計畫</h3><p id="focus-copy">加入考試目標與考試範圍，GradPath 會協助你安排下一步。</p><button class="link-button" data-screen="targets">管理考試目標 →</button></section>
+              <section class="panel"><div class="panel-heading"><div><h2>報考學校</h2><p class="muted small">多校準備，共用章節一起推進</p></div><button class="text-button" data-action="add-target" aria-label="新增學校">＋</button></div><div id="goal-list" class="goal-list"></div></section>
+              <section class="focus-card"><div class="focus-label">✦ 本週優先複習</div><h3 id="focus-title">先建立你的讀書計畫</h3><p id="focus-copy">加入報考學校與考試範圍，GradPath 會協助你安排下一步。</p><button class="link-button" data-screen="targets">管理報考學校 →</button></section>
               <section class="panel"><div class="panel-heading"><div><h2>站內提醒</h2><p class="muted small">只在 GradPath 顯示</p></div><span class="pill">提醒</span></div><div id="reminder-list" class="reminder-list"></div></section>
             </div>
           </div>
         </section>
 
         <section class="screen" data-page="targets" hidden>
-          <div class="page-heading"><div><p class="eyebrow">考試日期、考科與範圍集中管理</p><h1>考試目標</h1><p class="subheading">分別設定各校資訊；確認相同章節後，可共用同一項讀書任務。</p></div><button class="button primary" data-action="add-target">＋ 新增校系</button></div>
+          <div class="page-heading"><div><p class="eyebrow">考試日期、考科與範圍集中管理</p><h1>報考學校</h1><p class="subheading">分別設定各校考試資訊；確認相同章節後，可共用同一項讀書任務。</p></div><button class="button primary" data-action="add-target">＋ 新增學校</button></div>
           <div id="targets-page-list" class="target-cards"></div>
           <section class="panel callout-note"><b>共用章節的處理方式</b><p class="muted">系統會比對章節名稱並提出可能重複項目；只有經你確認的章節才會共用。相似但不同的內容會保留為不同章節。</p></section>
         </section>
 
         <section class="screen" data-page="plan" hidden>
           <div class="page-heading"><div><p class="eyebrow">月・週・日計畫，可依進度持續調整</p><h1>讀書計畫</h1><p class="subheading">每日任務依可讀時間安排，休息日保留空白。</p></div><div class="heading-actions"><button class="button" data-screen="review">✦ 檢視調整建議</button><button class="button primary" data-action="generate-plan">重新產生計畫</button></div></div>
-          <div class="plan-toolbar"><div class="date-switch"><button class="icon-button" data-action="previous-week" aria-label="前一週">‹</button><b id="plan-range"></b><button class="icon-button" data-action="next-week" aria-label="下一週">›</button><button class="button compact" data-action="this-week">本週</button></div><div class="toolbar-actions"><select id="goal-filter" aria-label="篩選考試目標"><option value="all">所有考試目標</option></select><div class="segmented" role="group" aria-label="計畫檢視方式"><button data-view="month">月</button><button data-view="week" class="selected">週</button><button data-view="day">日</button></div><button class="button compact" data-action="plan-history">版本紀錄</button><button class="button compact" data-action="add-task">＋ 新增任務</button></div></div>
+          <div class="plan-toolbar"><div class="date-switch"><button class="icon-button" data-action="previous-week" aria-label="前一週">‹</button><b id="plan-range"></b><button class="icon-button" data-action="next-week" aria-label="下一週">›</button><button class="button compact" data-action="this-week">本週</button></div><div class="toolbar-actions"><select id="goal-filter" aria-label="依學校篩選"><option value="all">所有學校</option></select><div class="segmented" role="group" aria-label="計畫檢視方式"><button data-view="month">月</button><button data-view="week" class="selected">週</button><button data-view="day">日</button></div><button class="button compact" data-action="plan-history">版本紀錄</button><button class="button compact" data-action="add-task">＋ 新增任務</button></div></div>
           <div id="plan-calendar" class="plan-calendar"></div>
           <div id="plan-summary" class="plan-summary"></div>
         </section>
 
         <section class="screen" data-page="checkin" hidden>
           <div class="page-heading"><div><p class="eyebrow" id="checkin-date-label"></p><h1>每日回報</h1><p class="subheading">完成狀況會保留下來，熟悉度可協助後續安排複習。</p></div><button class="button" data-screen="plan">查看完整計畫</button></div>
-          <div class="checkin-layout"><section class="panel"><div class="panel-heading"><div><h2>今天的學習任務</h2><p id="checkin-counter" class="muted small"></p></div><span id="checkin-pill" class="pill"></span></div><div id="checkin-tasks" class="checkin-tasks"></div><label class="field-label" for="daily-note">今天的備註 <span class="muted">（選填）</span></label><textarea id="daily-note" class="textarea" placeholder="記下卡住的地方或想留給明天的提醒…"></textarea><button class="button primary full-width" data-action="save-checkin">儲存今日回報</button></section>
+          <div class="checkin-layout"><section class="panel"><div class="panel-heading"><div><h2>今天的學習任務</h2><p id="checkin-counter" class="muted small"></p></div><span id="checkin-pill" class="pill"></span></div><div id="checkin-tasks" class="checkin-tasks"></div><label class="field-label" for="daily-note">今天的備註 <span class="muted">（選填）</span></label><textarea id="daily-note" class="textarea" placeholder="記下卡住的地方或想留給明天的提醒…"></textarea><p class="form-hint">完成狀態與熟悉度會即時保存；備註按下儲存後會保留在這個瀏覽器，不會同步到其他裝置。</p><button class="button primary full-width" data-action="save-checkin">儲存今日回報</button></section>
             <div class="stack"><section class="panel"><div class="panel-heading"><h2>今日進度</h2><span class="kpi-icon green">✓</span></div><strong id="checkin-percent" class="large-number">0%</strong><span class="muted small"> 任務完成率</span><div class="progress"><span id="checkin-progress"></span></div><p id="checkin-progress-caption" class="muted small spread"></p></section><section class="panel"><div class="panel-heading"><h2>回報如何幫助計畫</h2><span class="kpi-icon blue">✦</span></div><div class="info-list"><p><b>熟悉度會影響後續複習</b><span>分數較低的章節會優先出現在調整建議中。</span></p><p><b>你的計畫由你決定</b><span>每週回顧時先預覽整份建議，再選擇採用或忽略。</span></p></div></section></div>
           </div>
         </section>
@@ -79,7 +79,7 @@
         <section class="screen" data-page="review" hidden>
           <div class="page-heading"><div><p class="eyebrow">每週回顧・計畫版本 <span id="version-label"></span></p><h1>把下週排得更適合你</h1><p class="subheading">根據完成回報、熟悉度與可讀時數，預覽整份調整建議。</p></div><button class="button" data-screen="plan">返回讀書計畫</button></div>
           <div class="review-stats" id="review-stats"></div>
-          <div class="review-layout"><section class="panel"><div class="panel-heading"><div><h2>調整建議預覽</h2><p class="muted small">先看完整調整，再決定是否採用</p></div><span class="pill ai-pill">✦ 模擬建議</span></div><div id="review-callout" class="review-callout"></div><div id="review-changes" class="review-changes"></div><div class="action-row"><button class="button" data-action="ignore-review">忽略建議</button><button class="button primary" data-action="accept-review">✓ 採用整份調整</button></div></section><div class="stack"><section class="panel"><div class="panel-heading"><h2>調整原因</h2><span class="kpi-icon amber">i</span></div><div id="review-reasons" class="reason-list"></div></section><section class="panel"><div class="panel-heading"><h2>採用後的紀錄</h2><span class="kpi-icon green">↺</span></div><div class="info-list"><p><b>保留原計畫版本</b><span>每次採用調整都會新增版本紀錄。</span></p><p><b>已完成回報不會被重算覆蓋</b><span>完成狀態與熟悉度將持續保留。</span></p></div></section></div></div>
+          <div class="review-layout"><section class="panel"><div class="panel-heading"><div><h2>調整建議預覽</h2><p class="muted small">依每週進度模擬產生，可隨時重新計算</p></div><span class="pill ai-pill">✦ 模擬建議</span></div><div id="review-callout" class="review-callout"></div><div id="review-changes" class="review-changes"></div><div class="action-row"><button class="button" data-action="refresh-review">重新計算建議</button><button class="button" data-action="ignore-review">忽略建議</button><button class="button primary" data-action="accept-review">✓ 採用整份調整</button></div></section><div class="stack"><section class="panel"><div class="panel-heading"><h2>調整原因</h2><span class="kpi-icon amber">i</span></div><div id="review-reasons" class="reason-list"></div></section><section class="panel"><div class="panel-heading"><h2>採用後的紀錄</h2><span class="kpi-icon green">↺</span></div><div class="info-list"><p><b>保留原計畫版本</b><span>每次採用調整都會新增版本紀錄。</span></p><p><b>已完成回報不會被重算覆蓋</b><span>完成狀態與熟悉度將持續保留。</span></p></div></section></div></div>
         </section>
 
         <section class="screen" data-page="settings" hidden>
