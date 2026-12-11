@@ -56,6 +56,7 @@ function setSyncStatus(message, state) {
 
 function explainError(error) {
   const code = error?.code || "";
+  const message = error?.message || "";
   if (code === "auth/operation-not-allowed") return "Firebase 尚未啟用 Google 登入。請到 Authentication 的登入方式中開啟 Google。";
   if (code === "auth/unauthorized-domain") return "這個網站網域尚未加入 Firebase Authentication 的授權網域。請加入 abbiechu.github.io。";
   if (code === "auth/popup-closed-by-user") return "登入視窗已關閉；如要登入，請再按一次 Google 登入。";
@@ -63,7 +64,12 @@ function explainError(error) {
   if (code === "permission-denied" || code === "firestore/permission-denied") return "Firestore 尚未允許此帳號讀寫。請套用 GradPath 的使用者專屬安全規則。";
   if (code === "failed-precondition" || code === "firestore/failed-precondition") return "Firestore 資料庫尚未建立。請先在 Firebase 專案中建立 Cloud Firestore。";
   if (code === "unavailable" || code === "firestore/unavailable") return "目前無法連線到 Firebase。請檢查網路後重試；本機資料仍保留在此瀏覽器。";
-  return `登入或雲端讀取尚未完成${code ? `（${code}）` : ""}。請確認 Firebase 登入、網域與 Firestore 設定。`;
+  if (message === "Cloud record is missing study state") return "雲端帳戶已有一筆不完整的 GradPath 資料紀錄。資料仍保留在此瀏覽器，請聯絡我一起修復。";
+  if (message === "Cloud migration could not be confirmed") return "本機資料還沒有在雲端確認完成，因此尚未開啟計畫。請檢查 Firestore 規則後重試；本機資料仍保留。";
+  if (message === "Pending browser changes could not be confirmed in cloud storage") return "此瀏覽器還有未同步的變更，雲端尚未確認，資料仍保留在此裝置。請重試連線。";
+  if (!code && /is not a function|undefined/.test(message)) return "網站程式版本還沒完全更新。請重新整理一次後再登入；原有資料仍保留。";
+  const detail = code || message;
+  return `登入或雲端讀取尚未完成${detail ? `（${detail}）` : ""}。請確認 Firebase 登入、網域與 Firestore 設定。`;
 }
 
 function showUser(user) {
@@ -118,7 +124,7 @@ window.GradPathCloud = { queueWrite, flushNow };
 function loadApplication() {
   if (document.querySelector("script[data-gradpath-app]")) return;
   const script = document.createElement("script");
-  script.src = "app.js";
+  script.src = "app.js?v=20261211-authfix";
   script.dataset.gradpathApp = "true";
   script.onerror = () => setAuthMessage("GradPath 介面載入失敗，請重新整理頁面再試。資料不會因此被清除。");
   document.body.append(script);
