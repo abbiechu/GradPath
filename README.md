@@ -1,10 +1,12 @@
 # GradPath 原型
 
-研途 GradPath 的 W13 前端原型，使用原生 HTML、CSS、JavaScript 製作。登入、AI 範圍整理與計畫建議目前為示範行為；資料存在目前瀏覽器的 localStorage，尚未連接 Firebase 或外部 AI API。
+研途 GradPath 使用原生 HTML、CSS、JavaScript 製作，並以 Firebase Authentication 提供 Google 登入、以 Cloud Firestore 保存個人計畫。第一次登入時，若 Firestore 尚無帳號資料，網站會先上傳目前瀏覽器資料並確認成功，再開啟計畫。AI 範圍整理與計畫建議目前仍為原型模擬行為。
+
+Firebase 專案尚未完成控制台設定前，Google 登入與 Firestore 讀寫無法使用。請依照 [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md) 啟用 Google 登入、加入 GitHub Pages 網域、建立 Firestore 並發布安全規則。
 
 ## 本機預覽
 
-在此資料夾啟動任何靜態網站伺服器，然後開啟其網址。檔案之間沒有建置步驟或外部套件依賴。
+在此資料夾啟動靜態網站伺服器，然後用 `http://localhost` 開啟。Firebase SDK 由 Google CDN 載入；瀏覽器需要網路連線，不能直接用 `file://` 開啟 HTML。
 
 ## 部署至 GitHub Pages
 
@@ -17,7 +19,9 @@
 - `index.html`：畫面結構與主要頁面。
 - `styles.css`：視覺樣式及響應式版面。
 - `app.js`：畫面互動、驗證、排程及操作流程。
-- `data.js`：示範資料與 localStorage 儲存介面。
+- `data.js`：瀏覽器快取、示範資料與 Firestore 儲存介面。
+- `firebase.js`：Google 登入、首次資料搬移與雲端同步。
+- `firestore.rules`：限制使用者只能讀寫自己的資料。
 - `planner.js`：可獨立驗證的排程及每週調整規則。
 - `系統規格書.md`：完整產品與開發規格。
 - `output/pdf/研途 GradPath 最終系統規格書.pdf`：規格書 PDF。

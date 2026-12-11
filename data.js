@@ -1,7 +1,8 @@
-/* Sample data and storage adapter for the front-end course prototype.
-   Replace this adapter with Firebase Authentication / Firestore after the UI stage. */
+/* Browser cache and Firestore-backed storage adapter for GradPath. */
 (function(){
   const storageKey='gradpath-prototype-v1';
+  const ownerKey='gradpath-local-owner-v1';
+  const pendingKey='gradpath-pending-sync-v1';
   const mondayOf=(date)=>{const d=new Date(date);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;};
   const dateKey=(d)=>{const x=new Date(d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;};
   const dateAt=(base,offset)=>{const d=new Date(base);d.setDate(d.getDate()+offset);return dateKey(d);};
@@ -42,7 +43,13 @@
   }
   const storage={
     load(){try{const raw=localStorage.getItem(storageKey);if(!raw)return createSeed();return JSON.parse(raw);}catch(e){return createSeed();}},
-    save(value){localStorage.setItem(storageKey,JSON.stringify(value));},
+    hasSavedData(){return localStorage.getItem(storageKey)!==null;},
+    getOwner(){return localStorage.getItem(ownerKey);},
+    setOwner(uid){localStorage.setItem(ownerKey,uid);},
+    hasPendingSync(){return localStorage.getItem(pendingKey)==='1';},
+    markSynced(){localStorage.removeItem(pendingKey);},
+    replace(value){localStorage.setItem(storageKey,JSON.stringify(value));},
+    save(value){localStorage.setItem(storageKey,JSON.stringify(value));localStorage.setItem(pendingKey,'1');window.GradPathCloud?.queueWrite(value);},
     reset(){localStorage.removeItem(storageKey);return createSeed();}
   };
   window.GradPathStore={storage,createSeed,dateKey,dateAt,mondayOf};

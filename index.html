@@ -3,14 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172742">
+  <meta name="theme-color" content="#173d33">
   <meta name="description" content="研途 GradPath：以清晰節奏準備研究所考試。">
   <title>研途 GradPath｜研究所考試進度規劃</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="refresh-progress" aria-hidden="true"></div>
-  <div class="app-shell">
+  <main id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
+    <section class="auth-card">
+      <a class="brand auth-brand" href="#" aria-label="GradPath">
+        <span class="brand-mark">GP</span><span><b>GradPath</b><small>研途・STUDY WITH DIRECTION</small></span>
+      </a>
+      <p class="eyebrow">YOUR STUDY PLAN, SAVED</p>
+      <h1 id="auth-title">登入後，接續你的研途。</h1>
+      <p class="auth-copy">使用 Google 帳戶登入，跨裝置保留學校、讀書計畫與每日回報。</p>
+      <button id="google-signin" class="button primary auth-button" type="button"><span class="google-mark" aria-hidden="true">G</span>使用 Google 繼續</button>
+      <p id="auth-feedback" class="auth-feedback" role="alert" hidden></p>
+      <p class="auth-footnote">首次登入會先安全保存這個瀏覽器裡的 GradPath 資料，再開啟個人計畫。</p>
+    </section>
+  </main>
+  <div class="app-shell" id="app-shell" hidden>
     <aside class="sidebar" aria-label="主導覽">
       <a class="brand" href="#overview" aria-label="GradPath 總覽">
         <span class="brand-mark">GP</span><span><b>GradPath</b><small>研途・STUDY WITH DIRECTION</small></span>
@@ -28,17 +41,17 @@
       <div id="sidebar-targets" class="sidebar-targets"></div>
       <div class="sidebar-spacer"></div>
       <button class="nav-item side-settings" data-screen="settings"><span class="nav-icon">06</span>時間與偏好</button>
-      <div class="profile"><span class="avatar">怡安</span><span><b>林怡安</b><small>資管系考生・示範帳號</small></span><span class="profile-more">•••</span></div>
+      <div class="profile"><span id="side-avatar" class="avatar">GP</span><span class="profile-name"><b id="side-user-name">Google 帳戶</b><small id="side-user-email">已登入</small></span></div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
         <div class="breadcrumb"><span>GradPath</span><i>›</i><b id="breadcrumb-title">總覽</b></div>
-        <div class="top-actions"><span class="demo-tag"><span class="status-dot"></span>課堂原型・示範資料</span><button class="icon-button" data-action="notifications" aria-label="站內提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notification-dot" class="notification-dot"></span></button><span class="top-user"><span class="avatar small">怡安</span><span>林怡安</span></span></div>
+        <div class="top-actions"><span id="sync-status" class="sync-status" data-state="syncing" role="status">連線中</span><button class="icon-button" data-action="notifications" aria-label="站內提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notification-dot" class="notification-dot"></span></button><span class="top-user"><span id="top-avatar" class="avatar small">GP</span><span id="top-user-name">Google 帳戶</span></span><button id="sign-out-button" class="button compact" type="button">登出</button></div>
       </header>
       <div class="page-content" id="page-content">
         <section class="screen" data-page="overview">
-          <div class="page-heading"><div><p class="eyebrow" id="today-label"></p><h1>早安，怡安</h1><p class="subheading">把今天的重點做好，穩穩走向你的研究所目標。</p></div><button class="button primary" data-screen="plan">查看本週計畫 <span>→</span></button></div>
+          <div class="page-heading"><div><p class="eyebrow" id="today-label"></p><h1>早安，<span id="greeting-name">同學</span></h1><p class="subheading">把今天的重點做好，穩穩走向你的研究所目標。</p></div><button class="button primary" data-screen="plan">查看本週計畫 <span>→</span></button></div>
           <div class="kpi-grid">
             <article class="kpi-card"><div class="kpi-label">本週任務完成<span class="kpi-icon green">✓</span></div><strong id="weekly-completion" class="kpi-value">0%</strong><p id="weekly-count" class="muted small"></p><div class="progress"><span id="weekly-progress"></span></div></article>
             <article class="kpi-card"><div class="kpi-label">本週排定時數<span class="kpi-icon blue">◷</span></div><strong id="weekly-hours" class="kpi-value">0 小時</strong><p class="muted small">依照你的可讀時間安排</p></article>
@@ -72,7 +85,7 @@
 
         <section class="screen" data-page="checkin" hidden>
           <div class="page-heading"><div><p class="eyebrow" id="checkin-date-label"></p><h1>每日回報</h1><p class="subheading">完成狀況會保留下來，熟悉度可協助後續安排複習。</p></div><button class="button" data-screen="plan">查看完整計畫</button></div>
-          <div class="checkin-layout"><section class="panel"><div class="panel-heading"><div><h2>今天的學習任務</h2><p id="checkin-counter" class="muted small"></p></div><span id="checkin-pill" class="pill"></span></div><div id="checkin-tasks" class="checkin-tasks"></div><label class="field-label" for="daily-note">今天的備註 <span class="muted">（選填）</span></label><textarea id="daily-note" class="textarea" placeholder="記下卡住的地方或想留給明天的提醒…"></textarea><p class="form-hint">完成狀態與熟悉度會即時保存；備註按下儲存後會保留在這個瀏覽器，不會同步到其他裝置。</p><button class="button primary full-width" data-action="save-checkin">儲存今日回報</button></section>
+          <div class="checkin-layout"><section class="panel"><div class="panel-heading"><div><h2>今天的學習任務</h2><p id="checkin-counter" class="muted small"></p></div><span id="checkin-pill" class="pill"></span></div><div id="checkin-tasks" class="checkin-tasks"></div><label class="field-label" for="daily-note">今天的備註 <span class="muted">（選填）</span></label><textarea id="daily-note" class="textarea" placeholder="記下卡住的地方或想留給明天的提醒…"></textarea><p class="form-hint">完成狀態與熟悉度會自動保存；備註儲存後會同步到此 Google 帳戶。</p><button class="button primary full-width" data-action="save-checkin">儲存今日回報</button></section>
             <div class="stack"><section class="panel"><div class="panel-heading"><h2>今日進度</h2><span class="kpi-icon green">✓</span></div><strong id="checkin-percent" class="large-number">0%</strong><span class="muted small"> 任務完成率</span><div class="progress"><span id="checkin-progress"></span></div><p id="checkin-progress-caption" class="muted small spread"></p></section><section class="panel"><div class="panel-heading"><h2>回報如何幫助計畫</h2><span class="kpi-icon blue">✦</span></div><div class="info-list"><p><b>熟悉度會影響後續複習</b><span>分數較低的章節會優先出現在調整建議中。</span></p><p><b>你的計畫由你決定</b><span>每週回顧時先預覽整份建議，再選擇採用或忽略。</span></p></div></section></div>
           </div>
         </section>
@@ -86,7 +99,7 @@
         <section class="screen" data-page="settings" hidden>
           <div class="page-heading"><div><p class="eyebrow">排程上限與休息安排</p><h1>時間與偏好</h1><p class="subheading">設定每天能投入的讀書時數；計畫不會超過此上限。</p></div><button class="button primary" data-action="save-settings">儲存設定</button></div>
           <section class="panel settings-panel"><div class="panel-heading"><div><h2>每週可讀時間</h2><p class="muted small">每一天分別設定可用時數，0 小時即為休息日。</p></div><span class="pill">週上限 <b id="weekly-cap"></b></span></div><div id="availability-fields" class="availability-grid"></div><div class="form-hint">系統排程會遵守你設定的每日上限；若時間不足以排完範圍，會顯示未安排項目供你調整。</div></section>
-          <section class="panel settings-panel"><div class="panel-heading"><div><h2>資料與試用模式</h2><p class="muted small">目前資料儲存在此瀏覽器的 localStorage。</p></div></div><p class="muted">這是可操作的前端原型。登入、雲端同步和 AI 呼叫尚未串接；重新開啟同一瀏覽器時，示範資料仍會保留。</p><button class="button danger-outline" data-action="reset-demo">重設示範資料</button></section>
+          <section class="panel settings-panel"><div class="panel-heading"><div><h2>帳號與雲端資料</h2><p class="muted small">你的計畫同步至此 Google 帳戶。</p></div></div><p class="muted">學校、考試範圍、任務與回報會保存在 Firestore，並在此瀏覽器留有本機備份。AI 範圍整理與調整建議目前仍為模擬功能。</p><button class="button danger-outline" data-action="reset-demo">重設此帳戶的計畫</button></section>
         </section>
       </div>
       <nav class="mobile-nav" aria-label="手機導覽"><button data-screen="overview" class="active"><span>01</span>總覽</button><button data-screen="plan"><span>02</span>計畫</button><button data-screen="checkin"><span>03</span>回報</button><button data-screen="review"><span>04</span>回顧</button><button data-screen="targets"><span>05</span>學校</button></nav>
@@ -96,6 +109,6 @@
   <dialog id="app-dialog" class="app-dialog"><form method="dialog"><button class="dialog-close" aria-label="關閉">×</button></form><div id="dialog-content"></div></dialog>
   <script src="data.js"></script>
   <script src="planner.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="firebase.js"></script>
 </body>
 </html>

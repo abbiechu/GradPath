@@ -193,7 +193,7 @@
       case'select-date':state.selectedDate=action.dataset.date;if(state.planView==='month')state.planView='day';save();render();break;
       case'parse-scope':parseScopeFromDialog();break;case'save-checkin':state.dailyNotes[state.selectedDate||todayKey()]=$('#daily-note').value;save();toast('今日回報已儲存');break;
       case'accept-review':applyReview();break;case'ignore-review':toast('已忽略建議，原計畫保持不變');break;case'refresh-review':refreshReview();break;case'save-settings':{const vals=weekdays.map((_,i)=>Math.max(0,Math.min(12,Number($(`#hours-${i}`).value||0))));state.availability=vals;save();render();toast('可讀時間已儲存');break;}
-      case'reset-demo':if(confirm('重設會清除本瀏覽器中的 GradPath 示範資料，並還原初始範例。確定繼續？')){const next=Store.storage.reset();Object.keys(state).forEach(k=>delete state[k]);Object.assign(state,next);save();render();toast('已重設示範資料');}break;
+      case'reset-demo':if(confirm('重設會清除此 Google 帳戶的 GradPath 計畫，並還原初始範例；變更也會同步到其他裝置。確定繼續？')){const next=Store.storage.reset();Object.keys(state).forEach(k=>delete state[k]);Object.assign(state,next);save();render();toast('已重設帳戶計畫');}break;
       case'notifications':showNotifications();break;case'close-dialog':closeDialog();break;
       case'plan-history':openHistoryDialog();break;case'restore-version':restoreVersion(Number(action.dataset.index));break;
     }return;}

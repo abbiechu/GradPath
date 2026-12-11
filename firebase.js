@@ -1,0 +1,250 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import {
+  doc,
+  getDoc,
+  getFirestore,
+  serverTimestamp,
+  setDoc
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAVsIMjNxQdLStt3V9zIjLN2KotSePbht0",
+  authDomain: "gradpath-82ca8.firebaseapp.com",
+  projectId: "gradpath-82ca8",
+  storageBucket: "gradpath-82ca8.firebasestorage.app",
+  messagingSenderId: "975063256604",
+  appId: "1:975063256604:web:202f12d3242a3d337a99d9"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+const gate = document.getElementById("auth-gate");
+const appShell = document.getElementById("app-shell");
+const signInButton = document.getElementById("google-signin");
+const signInButtonMarkup = signInButton.innerHTML;
+const authFeedback = document.getElementById("auth-feedback");
+const syncStatus = document.getElementById("sync-status");
+
+let activeUser = null;
+let bootedUid = null;
+let connectInProgress = false;
+let pendingSnapshot = null;
+let writeTimer = null;
+let writeChain = Promise.resolve();
+
+function setAuthMessage(message = "") {
+  authFeedback.textContent = message;
+  authFeedback.hidden = !message;
+}
+
+function setSyncStatus(message, state) {
+  if (!syncStatus) return;
+  syncStatus.textContent = message;
+  syncStatus.dataset.state = state;
+  syncStatus.title = state === "error" ? "資料仍保留在此瀏覽器，請確認 Firebase 設定與網路後再試。" : message;
+}
+
+function explainError(error) {
+  const code = error?.code || "";
+  if (code === "auth/operation-not-allowed") return "Firebase 尚未啟用 Google 登入。請到 Authentication 的登入方式中開啟 Google。";
+  if (code === "auth/unauthorized-domain") return "這個網站網域尚未加入 Firebase Authentication 的授權網域。請加入 abbiechu.github.io。";
+  if (code === "auth/popup-closed-by-user") return "登入視窗已關閉；如要登入，請再按一次 Google 登入。";
+  if (code === "auth/popup-blocked" || code === "auth/web-storage-unsupported") return "瀏覽器封鎖了登入視窗，正在改用整頁登入。";
+  if (code === "permission-denied" || code === "firestore/permission-denied") return "Firestore 尚未允許此帳號讀寫。請套用 GradPath 的使用者專屬安全規則。";
+  if (code === "failed-precondition" || code === "firestore/failed-precondition") return "Firestore 資料庫尚未建立。請先在 Firebase 專案中建立 Cloud Firestore。";
+  if (code === "unavailable" || code === "firestore/unavailable") return "目前無法連線到 Firebase。請檢查網路後重試；本機資料仍保留在此瀏覽器。";
+  return `登入或雲端讀取尚未完成${code ? `（${code}）` : ""}。請確認 Firebase 登入、網域與 Firestore 設定。`;
+}
+
+function showUser(user) {
+  const name = user.displayName || user.email || "Google 帳戶";
+  const initials = [...name.trim()].slice(0, 2).join("") || "GP";
+  document.getElementById("greeting-name").textContent = name.split(/\s+/)[0] || "同學";
+  document.getElementById("top-user-name").textContent = name;
+  document.getElementById("side-user-name").textContent = name;
+  document.getElementById("side-user-email").textContent = user.email || "Google 帳戶";
+  document.getElementById("top-avatar").textContent = initials;
+  document.getElementById("side-avatar").textContent = initials;
+}
+
+async function flushNow() {
+  clearTimeout(writeTimer);
+  writeTimer = null;
+  if (!pendingSnapshot) return writeChain;
+
+  const state = pendingSnapshot;
+  pendingSnapshot = null;
+  const user = activeUser;
+  const reference = doc(db, "users", user.uid);
+  const write = writeChain.catch(() => {}).then(() => setDoc(reference, {
+    displayName: user.displayName || "",
+    email: user.email || "",
+    state,
+    updatedAt: serverTimestamp()
+  }, { merge: true }));
+  writeChain = write;
+
+  try {
+    await write;
+    if (pendingSnapshot) return flushNow();
+    window.GradPathStore.storage.markSynced();
+    setSyncStatus("已同步", "synced");
+  } catch (error) {
+    setSyncStatus("同步失敗", "error");
+    throw error;
+  }
+}
+
+function queueWrite(value) {
+  if (!activeUser) return;
+  pendingSnapshot = JSON.parse(JSON.stringify(value));
+  setSyncStatus("同步中", "syncing");
+  clearTimeout(writeTimer);
+  writeTimer = setTimeout(() => { flushNow().catch(() => {}); }, 450);
+}
+
+window.GradPathCloud = { queueWrite, flushNow };
+
+function loadApplication() {
+  if (document.querySelector("script[data-gradpath-app]")) return;
+  const script = document.createElement("script");
+  script.src = "app.js";
+  script.dataset.gradpathApp = "true";
+  script.onerror = () => setAuthMessage("GradPath 介面載入失敗，請重新整理頁面再試。資料不會因此被清除。");
+  document.body.append(script);
+}
+
+async function connectUser(user) {
+  if (!user) {
+    activeUser = null;
+    gate.hidden = false;
+    appShell.hidden = true;
+    signInButton.disabled = false;
+    signInButton.innerHTML = signInButtonMarkup;
+    return;
+  }
+  if (bootedUid) {
+    if (bootedUid !== user.uid || activeUser === null) window.location.reload();
+    return;
+  }
+  if (connectInProgress) return;
+
+  connectInProgress = true;
+  signInButton.disabled = true;
+  signInButton.textContent = "正在載入你的計畫…";
+  setAuthMessage("");
+
+  try {
+    const storage = window.GradPathStore.storage;
+    const reference = doc(db, "users", user.uid);
+    const remote = await getDoc(reference);
+    let state;
+
+    if (remote.exists()) {
+      const localPending = storage.getOwner() === user.uid && storage.hasPendingSync();
+      if (localPending) {
+        await setDoc(reference, {
+          displayName: user.displayName || "",
+          email: user.email || "",
+          state: storage.load(),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        const confirmed = await getDoc(reference);
+        if (!confirmed.exists() || !confirmed.data()?.state) throw new Error("Pending browser changes could not be confirmed in cloud storage");
+        state = confirmed.data().state;
+      } else {
+        state = remote.data().state;
+      }
+      if (!state || typeof state !== "object") throw new Error("Cloud record is missing study state");
+      storage.replace(state);
+      storage.setOwner(user.uid);
+      storage.markSynced();
+    } else {
+      const localOwner = storage.getOwner();
+      const canMigrateBrowserData = !localOwner || localOwner === user.uid;
+      state = canMigrateBrowserData ? storage.load() : window.GradPathStore.createSeed();
+      await setDoc(reference, {
+        displayName: user.displayName || "",
+        email: user.email || "",
+        state,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        migratedFromBrowser: canMigrateBrowserData && storage.hasSavedData()
+      });
+      const confirmed = await getDoc(reference);
+      if (!confirmed.exists() || !confirmed.data()?.state) throw new Error("Cloud migration could not be confirmed");
+      state = confirmed.data().state;
+      storage.replace(state);
+      storage.setOwner(user.uid);
+      storage.markSynced();
+    }
+
+    if (auth.currentUser?.uid !== user.uid) return;
+    activeUser = user;
+    bootedUid = user.uid;
+    showUser(user);
+    setSyncStatus("已同步", "synced");
+    gate.hidden = true;
+    appShell.hidden = false;
+    loadApplication();
+  } catch (error) {
+    connectInProgress = false;
+    signInButton.disabled = false;
+    signInButton.innerHTML = signInButtonMarkup;
+    setAuthMessage(explainError(error));
+    console.error("GradPath cloud connection failed", error);
+  }
+}
+
+signInButton.addEventListener("click", async () => {
+  signInButton.disabled = true;
+  signInButton.textContent = "正在連接 Google…";
+  setAuthMessage("");
+  try {
+    const result = await signInWithPopup(auth, provider);
+    if (result.user) await connectUser(result.user);
+  } catch (error) {
+    if (error.code === "auth/popup-blocked" || error.code === "auth/web-storage-unsupported") {
+      setAuthMessage(explainError(error));
+      try {
+        await signInWithRedirect(auth, provider);
+        return;
+      } catch (redirectError) {
+        setAuthMessage(explainError(redirectError));
+      }
+    } else {
+      setAuthMessage(explainError(error));
+    }
+    signInButton.disabled = false;
+    signInButton.innerHTML = signInButtonMarkup;
+  }
+});
+
+document.getElementById("sign-out-button").addEventListener("click", async () => {
+  const button = document.getElementById("sign-out-button");
+  button.disabled = true;
+  try {
+    await window.GradPathCloud.flushNow();
+    await signOut(auth);
+  } catch (error) {
+    button.disabled = false;
+    window.alert("雲端同步未完成，已保留此瀏覽器中的資料。請確認網路後再試著登出。");
+  }
+});
+
+onAuthStateChanged(auth, user => { connectUser(user); });
+
+window.addEventListener("online", () => {
+  const storage = window.GradPathStore.storage;
+  if (activeUser && storage.hasPendingSync()) queueWrite(storage.load());
+});
