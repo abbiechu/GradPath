@@ -12,7 +12,7 @@
   const weekdays=['星期一','星期二','星期三','星期四','星期五','星期六','星期日'];
   const weekdayShort=['一','二','三','四','五','六','日'];
   const subjectColors=['blue','teal','orange'];
-  let currentScreen='overview',toastTimer=null,parsedChapters=[],reviewPlan=null;
+  let currentScreen='overview',toastTimer=null,parsedChapters=[],reviewPlan=null,lastReviewRefresh=null;
   if(!state.selectedDate)state.selectedDate=Store.dateKey(new Date());
   if(state.weekOffset===undefined)state.weekOffset=0;
   if(!state.availability)state.availability=[2,2,2,2,2,3,0];
@@ -95,16 +95,16 @@
     $('#daily-note').value=state.dailyNotes[key]||'';$('#checkin-percent').textContent=`${ratio}%`;$('#checkin-progress').style.width=`${ratio}%`;$('#checkin-progress-caption').innerHTML=`<span>已完成 ${done} 項</span><span>共 ${items.length} 項</span>`;
   }
   function makeReview(){
-    const week=Array.from({length:7},(_,i)=>keyOf(dateForDay(i)));
-    return {suggestions:Planner.buildReviewSuggestions({weekDates:week,tasks:state.tasks,chapters:state.chapters,availability:state.availability})};
+    return {suggestions:Planner.buildReviewSuggestions({tasks:state.tasks,chapters:state.chapters,availability:state.availability,today:todayKey()})};
   }
   function renderReview(){
-    $('#version-label').textContent=`v${state.planVersion}`;const week=Array.from({length:7},(_,i)=>keyOf(dateForDay(i))),items=state.tasks.filter(t=>week.includes(t.date)),done=items.filter(t=>t.done).length,missed=items.length-done,weak=state.chapters.filter(c=>c.familiarity>0&&c.familiarity<3).length;
-    $('#review-stats').innerHTML=`<div class="review-stat"><span>已完成任務</span><b>${done} / ${items.length}</b></div><div class="review-stat"><span>待重新安排</span><b>${missed} 項</b></div><div class="review-stat"><span>待加強章節</span><b>${weak} 個</b></div>`;
+    $('#version-label').textContent=`v${state.planVersion}`;const today=todayKey(),week=Array.from({length:7},(_,i)=>keyOf(dateForDay(i))),items=state.tasks.filter(t=>week.includes(t.date)),done=items.filter(t=>t.done).length,overdue=state.tasks.filter(t=>t.date<today&&!t.done).length,weak=state.chapters.filter(c=>c.familiarity>0&&c.familiarity<3).length;
+    $('#review-stats').innerHTML=`<div class="review-stat"><span>本週已完成</span><b>${done} / ${items.length}</b></div><div class="review-stat"><span>逾期待重新安排</span><b>${overdue} 項</b></div><div class="review-stat"><span>待加強章節</span><b>${weak} 個</b></div>`;
     reviewPlan=makeReview();const changes=reviewPlan.suggestions;
-    $('#review-callout').innerHTML=changes.length?`<b>建議調整 ${changes.length} 項後續任務</b>依據未完成項目與熟悉度較低的章節安排；遵守每日可讀時數，休息日不排任務。`:`<b>${!state.chapters.length?'尚未建立考試範圍':!items.length?'本週沒有可檢視的任務':'目前沒有需要調整的項目'}</b>${!state.chapters.length?'先新增學校與考試範圍，再產生讀書計畫。':!items.length?'先到讀書計畫安排任務，或按「重新計算建議」查看最新結果。':'已完成的任務不需重排；若需要加強，請在每日回報更新章節熟悉度。'}`;
+    $('#review-callout').innerHTML=changes.length?`<b>建議調整 ${changes.length} 項</b>僅逾期未完成任務會移至後續時段；今天與未到期的任務會保留原安排。排程遵守每日可讀時數與休息日。`:`<b>${!state.chapters.length?'尚未建立考試範圍':overdue?'逾期任務目前沒有可安排時段':'目前沒有需要調整的項目'}</b>${!state.chapters.length?'先新增學校與考試範圍，再產生讀書計畫。':overdue?'可調高每日可讀時數，或手動調整逾期任務。':'今天與未到期任務會保留原安排；若需加強，請更新章節熟悉度。'}`;
+    $('#review-refresh-meta').textContent=lastReviewRefresh?`最後計算：${fmtDate(lastReviewRefresh.at,{month:'numeric',day:'numeric'})} ${new Intl.DateTimeFormat('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(lastReviewRefresh.at)}・${lastReviewRefresh.changed?'建議內容有變化':'建議內容沒有變化'}`:'尚未手動重新計算建議';
     $('#review-changes').innerHTML=changes.length?changes.map(s=>{const from=s.type==='move'?parseKey(s.from):null,to=s.to?parseKey(s.to):null;return `<div class="change-row"><div><div class="change-label">${s.type==='move'?'目前安排':'加強建議'}</div><div class="change-title">${esc(s.subject)}・${esc(s.title)}</div><div class="change-meta">${from?`${fmtDate(from,{weekday:'short',month:'numeric',day:'numeric'})}・${s.minutes} 分鐘`:'新增練習任務'}</div></div><div class="change-arrow">→</div><div><div class="change-label">建議安排</div><div class="change-title">${to?`${fmtDate(to,{weekday:'short',month:'numeric',day:'numeric'})}・${esc(s.title)}`:'時間不足，需手動安排'}</div><div class="change-meta">${to?`${s.minutes} 分鐘・符合可讀時數`:'可調高時數或延後範圍'}</div></div></div>`;}).join(''):`<div class="empty-state"><b>目前沒有調整建議</b>請先更新每日完成狀態與熟悉度，或檢查這週是否已有待完成任務。</div>`;
-    const reasons=[];if(missed)reasons.push(['補回尚未完成的任務',`${missed} 項任務尚未回報完成，建議移到下一個可讀時段。`]);if(weak)reasons.push(['加強熟悉度較低的章節',`${weak} 個章節熟悉度低於 3 分，建議增加短時段複習。`]);reasons.push(['保留可讀時間與休息日','排程檢查每日時數上限，不在休息日安排任務。']);$('#review-reasons').innerHTML=reasons.map(r=>`<div class="reason-item"><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');
+    const reasons=[];if(overdue)reasons.push(['補回逾期未完成任務',`${overdue} 項任務已過安排日期且尚未完成，會優先檢查後續可讀時段。`]);if(weak)reasons.push(['加強熟悉度較低的章節',`${weak} 個章節熟悉度低於 3 分，建議增加短時段複習。`]);reasons.push(['保留可讀時間與休息日','排程檢查每日時數上限，不在休息日安排任務。']);$('#review-reasons').innerHTML=reasons.map(r=>`<div class="reason-item"><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');
   }
   function renderSettings(){
     const host=$('#availability-fields');host.innerHTML=weekdays.map((name,i)=>`<div class="availability-item"><label for="hours-${i}">${name.replace('星期','')}</label><input id="hours-${i}" type="number" min="0" max="12" step="0.5" value="${Number(state.availability[i]||0)}" aria-label="${name}可讀時數"></div>`).join('');
@@ -157,13 +157,18 @@
   function rateTask(id,rating){const task=state.tasks.find(t=>t.id===id);if(!task)return;task.familiarity=Number(rating);const chapter=chapterById(task.chapterId);if(chapter)chapter.familiarity=Number(rating);save();renderCheckin();}
   function generatePlan(){
     if(!state.chapters.length){toast('請先新增學校並確認考試範圍');go('targets');return;}
-    const start=dateForDay(0),end=addDays(start,13),startKey=keyOf(start),endKey=keyOf(end);
+    const start=parseKey(todayKey()),end=addDays(start,13),startKey=keyOf(start),endKey=keyOf(end);
     const replaceable=state.tasks.filter(t=>t.kind==='generated'&&!t.done&&t.date>=startKey&&t.date<=endKey);
     const retained=state.tasks.filter(t=>!replaceable.includes(t));
     const result=Planner.generateTasks({chapters:state.chapters,targets:state.targets,availability:state.availability,tasks:retained,startDate:startKey,today:todayKey(),days:14,minutes:60});
     if(result.tasks.length){state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:state.tasks.map(t=>({...t,goalIds:[...t.goalIds]}))});state.tasks=[...retained,...result.tasks];state.planVersion++;save();render();toast(`已重新安排 ${result.tasks.length} 項任務${result.skipped?`，${result.skipped} 個章節尚無可用時段`:''}`);}else toast(`目前兩週內沒有可新增的時段${result.skipped?`，${result.skipped} 個章節待安排`:''}。請調高可讀時數，或檢查現有任務。`);
   }
-  function refreshReview(){reviewPlan=makeReview();renderReview();toast(reviewPlan.suggestions.length?`已更新 ${reviewPlan.suggestions.length} 項模擬建議`:'目前沒有符合條件的調整建議');}
+  function refreshReview(){
+    const signature=list=>JSON.stringify(list.map(s=>[s.type,s.taskId||'',s.chapterId||'',s.from||'',s.to||'',Number(s.minutes||0),s.title||'']));
+    const previous=signature(reviewPlan?.suggestions||[]),next=makeReview();
+    const changed=previous!==signature(next.suggestions);reviewPlan=next;lastReviewRefresh={at:new Date(),changed};renderReview();
+    toast(changed?'已重新計算，建議內容有變化':'已重新計算，建議內容沒有變化');
+  }
   function applyReview(){
     const proposals=reviewPlan||makeReview();let changed=0;const snapshot=state.tasks.map(t=>({...t,goalIds:[...t.goalIds]}));
     proposals.suggestions.forEach(s=>{if(!s.to)return;if(s.type==='move'){const t=state.tasks.find(x=>x.id===s.taskId);if(t&&!t.done){t.date=s.to;changed++;}}else{const c=chapterById(s.chapterId);if(c){state.tasks.push({id:`review-${Date.now()}-${changed}`,chapterId:c.id,subject:c.subject,title:s.title,description:'熟悉度較低，安排短時段複習。',date:s.to,minutes:s.minutes,goalIds:[...c.goalIds],done:false,familiarity:c.familiarity,completedAt:null,kind:'reinforcement'});changed++;}}});

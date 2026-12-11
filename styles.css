@@ -469,6 +469,7 @@ textarea:focus-visible {
 .ai-pill { border-color: #d2b58c; background: var(--ochre-soft); color: #6e501f; }
 .review-callout { border-left: 3px solid var(--accent); padding: 13px 15px; background: var(--accent-soft); color: #5f342a; font-size: 12px; line-height: 1.55; }
 .review-callout b { display: block; margin-bottom: 3px; color: #3f2b25; font-size: 13px; }
+.review-refresh-meta { margin: 10px 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .review-changes { margin-top: 6px; }
 .change-row { display: grid; grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr); align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding: 14px 0; }
 .change-label { margin-bottom: 4px; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .55px; }
@@ -588,8 +589,8 @@ textarea:focus-visible {
   .availability-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .availability-item:nth-child(4n) { border-right: 0; }
   .availability-item:nth-child(n+5) { border-top: 1px solid var(--line); }
-  .mobile-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line-strong); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); background: var(--surface); }
-  .mobile-nav button { min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: 0; border-top: 2px solid transparent; background: transparent; color: var(--muted); font-size: 10px; }
+  .mobile-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 10; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid var(--line-strong); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); background: var(--surface); }
+  .mobile-nav button { min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: 0; border-top: 2px solid transparent; background: transparent; color: var(--muted); font-size: 9px; }
   .mobile-nav button span { color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
   .mobile-nav button.active { border-top-color: var(--accent); background: transparent; color: var(--pine); font-weight: 700; }
   .mobile-nav button.active span { color: var(--accent-deep); }

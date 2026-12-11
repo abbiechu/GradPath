@@ -24,7 +24,7 @@
   function canFit(date,minutes,tasks,availability,excludingId=null){
     const day=weekdayIndex(date),limit=Number(availability[day]||0)*60;
     if(limit<=0)return false;
-    const used=tasks.filter(t=>t.date===date&&!t.done&&t.id!==excludingId).reduce((sum,t)=>sum+Number(t.minutes||0),0);
+    const used=tasks.filter(t=>t.date===date&&t.id!==excludingId).reduce((sum,t)=>sum+Number(t.minutes||0),0);
     return used+Number(minutes)<=limit;
   }
 
@@ -32,7 +32,7 @@
     const start=parseDate(startDate),loads=Array(days).fill(0),planned=new Set();
     tasks.forEach(t=>{
       const offset=Math.round((parseDate(t.date)-start)/86400000);
-      if(offset>=0&&offset<days&&!t.done)loads[offset]+=Number(t.minutes||0);
+      if(offset>=0&&offset<days)loads[offset]+=Number(t.minutes||0);
       planned.add(`${t.chapterId}:${t.date}`);
     });
     const ordered=[...chapters].sort((a,b)=>chapterScore(b,targets,today)-chapterScore(a,targets,today)||a.priority-b.priority);
@@ -50,15 +50,15 @@
     return {tasks:generated,skipped};
   }
 
-  function buildReviewSuggestions({weekDates,tasks,chapters,availability}){
-    const currentWeek=new Set(weekDates),unfinished=tasks.filter(t=>currentWeek.has(t.date)&&!t.done),start=addDays(parseDate(weekDates[weekDates.length-1]),1),days=14,loads=Array(days).fill(0),suggestions=[];
-    tasks.forEach(t=>{const offset=Math.round((parseDate(t.date)-start)/86400000);if(offset>=0&&offset<days&&!t.done)loads[offset]+=Number(t.minutes||0);});
+  function buildReviewSuggestions({tasks,chapters,availability,today=dateKey(new Date())}){
+    const overdue=tasks.filter(t=>t.date<today&&!t.done),start=parseDate(today),days=14,loads=Array(days).fill(0),suggestions=[];
+    tasks.forEach(t=>{const offset=Math.round((parseDate(t.date)-start)/86400000);if(offset>=0&&offset<days)loads[offset]+=Number(t.minutes||0);});
     let cursor=0;
     const allocate=minutes=>{for(let offset=cursor;offset<days;offset++){const date=dateKey(addDays(start,offset)),weekday=weekdayIndex(date);if(Number(availability[weekday]||0)*60-loads[offset]>=minutes){loads[offset]+=minutes;cursor=offset;return date;}}return null;};
-    unfinished.forEach(task=>suggestions.push({type:'move',taskId:task.id,from:task.date,to:allocate(Number(task.minutes)),title:task.title,subject:task.subject,minutes:Number(task.minutes),chapterId:task.chapterId}));
+    overdue.forEach(task=>suggestions.push({type:'move',taskId:task.id,from:task.date,to:allocate(Number(task.minutes)),title:task.title,subject:task.subject,minutes:Number(task.minutes),chapterId:task.chapterId}));
     chapters.filter(c=>c.familiarity!=null&&Number(c.familiarity)>0&&Number(c.familiarity)<3).forEach(chapter=>{
-      const alreadyScheduled=tasks.some(t=>t.chapterId===chapter.id&&!currentWeek.has(t.date)&&!t.done);
-      if(alreadyScheduled||unfinished.some(t=>t.chapterId===chapter.id))return;
+      const alreadyScheduled=tasks.some(t=>t.chapterId===chapter.id&&t.date>=today&&!t.done);
+      if(alreadyScheduled||overdue.some(t=>t.chapterId===chapter.id))return;
       suggestions.push({type:'reinforce',chapterId:chapter.id,title:`${chapter.name}・加強練習`,subject:chapter.subject,minutes:30,to:allocate(30)});
     });
     return suggestions;
