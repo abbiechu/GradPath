@@ -7,7 +7,7 @@
   <meta name="description" content="研途 GradPath：以清晰節奏準備研究所考試。">
   <title>研途 GradPath｜研究所考試進度規劃</title>
   <style>[hidden] { display: none !important; }</style>
-  <link rel="stylesheet" href="styles.css?v=20261212-school-cards">
+  <link rel="stylesheet" href="styles.css?v=20261212-weekly-review">
 </head>
 <body>
   <div class="refresh-progress" aria-hidden="true"></div>
@@ -101,7 +101,7 @@
           <div class="page-heading"><div><p class="eyebrow">每週回顧・計畫版本 <span id="version-label"></span></p><h1>把下週排得更適合你</h1><p class="subheading">根據完成回報、熟悉度與可讀時數，預覽整份調整建議。</p></div><button class="button" data-screen="plan">返回讀書計畫</button></div>
           <div id="review-no-targets" data-no-targets hidden></div>
           <div class="review-stats" id="review-stats"></div>
-          <div class="review-layout"><section class="panel"><div class="panel-heading"><div><h2>調整建議預覽</h2><p class="muted small">只調整逾期未完成任務；今天與未到期任務保留原安排。</p></div><span class="pill ai-pill">模擬建議</span></div><div id="review-callout" class="review-callout"></div><p id="review-refresh-meta" class="review-refresh-meta" role="status" aria-live="polite">尚未手動重新計算建議</p><div id="review-changes" class="review-changes"></div><div class="action-row"><button class="button" data-action="refresh-review">重新計算建議</button><button class="button" data-action="ignore-review">忽略建議</button><button class="button primary" data-action="accept-review">採用整份調整</button></div></section><div class="stack"><section class="panel"><div class="panel-heading"><h2>調整原因</h2><span class="kpi-icon amber">i</span></div><div id="review-reasons" class="reason-list"></div></section><section class="panel"><div class="panel-heading"><h2>採用後的紀錄</h2><span class="kpi-icon green">↺</span></div><div class="info-list"><p><b>保留原計畫版本</b><span>每次採用調整都會新增版本紀錄。</span></p><p><b>已完成回報不會被重算覆蓋</b><span>完成狀態與熟悉度將持續保留。</span></p></div></section></div></div>
+          <div class="review-layout"><section class="panel"><div class="panel-heading"><div><h2>調整建議預覽</h2><p class="muted small">依逾期任務、已讀熟悉度與各校考期提供規則建議。</p></div><div class="review-heading-actions"><button class="button compact" data-action="weekly-summary">✦ 產生本週總結</button><span class="pill ai-pill">規則建議</span></div></div><div id="review-callout" class="review-callout"></div><div id="weekly-summary-result" class="weekly-summary-result" role="status" aria-live="polite" hidden></div><p id="review-refresh-meta" class="review-refresh-meta" role="status" aria-live="polite">尚未手動重新計算建議</p><div id="review-changes" class="review-changes"></div><div class="action-row"><button class="button" data-action="refresh-review">重新計算建議</button><button class="button" data-action="ignore-review">忽略建議</button><button class="button primary" data-action="accept-review">採用整份調整</button></div></section><div class="stack"><section class="panel"><div class="panel-heading"><h2>調整原因</h2><span class="kpi-icon amber">i</span></div><div id="review-reasons" class="reason-list"></div></section><section class="panel"><div class="panel-heading"><h2>採用後的紀錄</h2><span class="kpi-icon green">↺</span></div><div class="info-list"><p><b>保留原計畫版本</b><span>每次採用調整都會新增版本紀錄。</span></p><p><b>已完成回報不會被重算覆蓋</b><span>完成狀態與熟悉度將持續保留。</span></p></div></section></div></div>
         </section>
 
         <section class="screen" data-page="settings" hidden>
@@ -115,10 +115,10 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="app-dialog" class="app-dialog"><form method="dialog"><button class="dialog-close" aria-label="關閉">×</button></form><div id="dialog-content"></div></dialog>
-  <script src="data.js?v=20261212-school-cards"></script>
-  <script src="planner.js?v=20261212-school-cards"></script>
-  <script src="schools.js?v=20261212-school-cards"></script>
-  <script src="target-utils.js?v=20261212-school-cards"></script>
-  <script type="module" src="firebase.js?v=20261212-school-cards"></script>
+  <script src="data.js?v=20261212-weekly-review"></script>
+  <script src="planner.js?v=20261212-weekly-review"></script>
+  <script src="schools.js?v=20261212-weekly-review"></script>
+  <script src="target-utils.js?v=20261212-weekly-review"></script>
+  <script type="module" src="firebase.js?v=20261212-weekly-review"></script>
 </body>
 </html>

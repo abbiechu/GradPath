@@ -73,6 +73,20 @@ const scopeModelFor = subjects => getGenerativeModel(ai, {
     }
   }
 });
+const weeklySummaryModel = getGenerativeModel(ai, {
+  model: "gemini-3.5-flash-lite",
+  generationConfig: {
+    responseMimeType: "application/json",
+    responseSchema: {
+      type: SchemaType.OBJECT,
+      properties: {
+        summary: { type: SchemaType.STRING },
+        suggestions: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } }
+      },
+      required: ["summary", "suggestions"]
+    }
+  }
+});
 const gate = document.getElementById("auth-gate");
 const appShell = document.getElementById("app-shell");
 const signInButton = document.getElementById("google-signin");
@@ -308,6 +322,23 @@ window.GradPathAI = {
     const result = await scopeModelFor(subjects).generateContent(prompt);
     const responseText = typeof result.response.text === "function" ? result.response.text() : result.response.text;
     return JSON.parse(responseText);
+  },
+  async summarizeWeek(weekData) {
+    await reserveDailyAiUsage();
+    const prompt = [
+      "根據下方提供的 GradPath 本週學習數據，撰寫繁體中文週總結。",
+      "summary 最多 100 個中文字，點出完成狀況或主要進度，不要加入資料中沒有的事實。",
+      "suggestions 必須有 2 到 3 點；只能根據數據中的低熟悉度章節、進度落後考科或可讀時間提出下一週建議。資料沒有相關問題時，建議維持目前節奏或完成已排任務，不可虛構章節、考科、分數或任務。",
+      "學校名稱、考科、章節、百分比和任務數只能使用輸入資料中的值。只回傳符合 response schema 的 JSON。",
+      JSON.stringify(weekData)
+    ].join("\n");
+    const result = await weeklySummaryModel.generateContent(prompt);
+    const responseText = typeof result.response.text === "function" ? result.response.text() : result.response.text;
+    const parsed = JSON.parse(responseText);
+    if (typeof parsed?.summary !== "string" || [...parsed.summary].length > 100 || !Array.isArray(parsed.suggestions) || parsed.suggestions.length < 2 || parsed.suggestions.length > 3 || parsed.suggestions.some(item => typeof item !== "string")) {
+      throw new Error("AI_WEEKLY_SUMMARY_INVALID");
+    }
+    return parsed;
   }
 };
 
@@ -316,7 +347,7 @@ window.GradPathCloud = { queueWrite, flushNow };
 function loadApplication() {
   if (document.querySelector("script[data-gradpath-app]")) return;
   const script = document.createElement("script");
-  script.src = "app.js?v=20261212-school-cards";
+  script.src = "app.js?v=20261212-weekly-review";
   script.dataset.gradpathApp = "true";
   script.onerror = () => setAuthMessage("GradPath 介面載入失敗，請重新整理頁面再試。資料不會因此被清除。");
   document.body.append(script);

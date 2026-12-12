@@ -40,8 +40,10 @@
   const chaptersForTargetSubject=(target,subject)=>state.chapters.filter(chapter=>chapter.subject===subject&&(chapter.goalIds||[]).includes(target.id));
   const subjectReadProgress=(target,subject)=>{const chapters=chaptersForTargetSubject(target,subject),read=chapters.filter(chapterIsRead),ratio=chapters.length?read.length/chapters.length:0;return {chapters,read,ratio,percent:Math.round(ratio*100),familiar:read.filter(chapter=>Number(chapter.familiarity||0)>=4).length};};
   const targetWeightedProgress=target=>{const subjects=[...new Set(target.subjects||[])],weights=subjects.map(subject=>Number(target.subjectWeights?.[subject]||0)),weightTotal=weights.reduce((sum,weight)=>sum+weight,0);if(!subjects.length)return 0;return Math.round(100*subjects.reduce((sum,subject,index)=>sum+subjectReadProgress(target,subject).ratio*(weightTotal?weights[index]:1),0)/(weightTotal||subjects.length));};
+  const expectedProgress=target=>{const start=parseKey(state.studyStartDate||todayKey()),today=parseKey(todayKey()),exam=parseKey(target.examDate),total=exam-start;if(total<=0)return today>=exam?1:0;return Math.max(0,Math.min(1,(today-start)/total));};
   const subjectColor=subject=>subjectColors[Math.max(0,[...new Set(state.chapters.map(c=>c.subject))].indexOf(subject))%subjectColors.length];
   const save=()=>Store.storage.save(state);
+  if(!state.studyStartDate){const today=todayKey(),activityDates=[...state.tasks.map(task=>task.date),...Object.keys(state.dailyNotes),...state.history.map(entry=>String(entry.createdAt||'').slice(0,10)),...state.archivedTasks.map(task=>String(task.archivedAt||'').slice(0,10))].filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<=today).sort();state.studyStartDate=activityDates[0]||today;save();}
   function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2400);}
   function go(name){if(!screens[name])return;const nextHash=`#${name}`;if(window.location.hash===nextHash){applyLocationRoute(false);return;}window.location.hash=name;}
   function goSchool(id){if(!id)return;const nextHash=`#school/${encodeURIComponent(id)}`;if(window.location.hash===nextHash){applyLocationRoute();return;}window.location.hash=`school/${encodeURIComponent(id)}`;}
@@ -205,16 +207,73 @@
     $('#daily-note').value=state.dailyNotes[key]||'';$('#checkin-percent').textContent=`${ratio}%`;$('#checkin-progress').style.width=`${ratio}%`;$('#checkin-progress-caption').innerHTML=`<span>已完成 ${done} 項</span><span>共 ${items.length} 項</span>`;
   }
   function makeReview(){
-    return {suggestions:Planner.buildReviewSuggestions({tasks:state.tasks,chapters:state.chapters,availability:state.availability,today:todayKey()})};
+    const today=todayKey(),endOfWeek=keyOf(addDays(parseKey(today),6));
+    const overdue=Planner.buildReviewSuggestions({tasks:state.tasks,chapters:[],availability:state.availability,today}).suggestions.map(suggestion=>({...suggestion,type:'overdue'}));
+    const suggestions=[...overdue],reservations=state.tasks.filter(task=>task.date>=today&&task.date<=endOfWeek).map(task=>({...task}));
+    overdue.forEach(suggestion=>{if(suggestion.to&&suggestion.to<=endOfWeek)reservations.push({date:suggestion.to,minutes:suggestion.minutes,id:`review-reservation-${suggestions.length}`});});
+    const allocateNextWeek=minutes=>{
+      for(let offset=0;offset<7;offset++){
+        const date=keyOf(addDays(parseKey(today),offset));
+        if(Planner.canFit(date,minutes,reservations,state.availability)){reservations.push({date,minutes,id:`review-reservation-${reservations.length}`});return date;}
+      }
+      return null;
+    };
+    const lowChapters=state.chapters.filter(chapter=>chapterIsRead(chapter)&&Number(chapter.familiarity)>=1&&Number(chapter.familiarity)<=2);
+    lowChapters.forEach(chapter=>{
+      const scheduled=state.tasks.some(task=>task.chapterId===chapter.id&&!task.done&&task.date>=today&&task.date<=endOfWeek);
+      const moved=overdue.some(suggestion=>suggestion.chapterId===chapter.id&&suggestion.to&&suggestion.to<=endOfWeek);
+      if(scheduled||moved)return;
+      suggestions.push({type:'review',chapterId:chapter.id,title:`${chapter.name}・複習`,subject:chapter.subject,minutes:45,to:allocateNextWeek(45),goalIds:[...(chapter.goalIds||[])],targetNames:(chapter.goalIds||[]).map(id=>targetById(id)).filter(Boolean).map(targetLabel)});
+    });
+    const progressByTarget=state.targets.map(target=>{
+      const expected=expectedProgress(target),subjects=[...new Set(target.subjects||[])].map(subject=>{const progress=subjectReadProgress(target,subject);return {subject,weight:Number(target.subjectWeights?.[subject]||0),actual:progress.ratio,actualPercent:progress.percent,expected,expectedPercent:Math.round(expected*100),completedChapters:progress.read.length,chapters:progress.chapters.length};});
+      return {target,actual:targetWeightedProgress(target),expected:Math.round(expected*100),subjects};
+    });
+    const behindGroups=new Map();
+    state.targets.forEach(target=>{
+      if(target.examDate<today)return;
+      const expected=expectedProgress(target);
+      [...new Set(target.subjects||[])].forEach(subject=>{
+        const progress=subjectReadProgress(target,subject);
+        if(progress.ratio>expected-.1+Number.EPSILON)return;
+        const chapter=progress.chapters.find(item=>!chapterIsRead(item)),key=chapter?.id||`no-chapter::${subject}`;
+        let group=behindGroups.get(key);
+        if(!group){group={type:'behind',chapterId:chapter?.id||null,subject,title:`${subject}・進度補強`,minutes:60,to:null,goalIds:chapter?[...(chapter.goalIds||[])]:[target.id],targetIds:[],targetNames:[]};behindGroups.set(key,group);}
+        if(!group.targetIds.includes(target.id)){group.targetIds.push(target.id);group.targetNames.push(targetLabel(target));if(!group.goalIds.includes(target.id))group.goalIds.push(target.id);}
+      });
+    });
+    behindGroups.forEach(suggestion=>{suggestion.to=allocateNextWeek(suggestion.minutes);suggestions.push(suggestion);});
+    return {suggestions,progressByTarget,lowChapters,lagging:[...behindGroups.values()]};
   }
   function renderReview(){
-    $('#version-label').textContent=`v${state.planVersion}`;const today=todayKey(),week=Array.from({length:7},(_,i)=>keyOf(dateForDay(i))),items=state.tasks.filter(t=>week.includes(t.date)),done=items.filter(t=>t.done).length,overdue=state.tasks.filter(t=>t.date<today&&!t.done).length,weak=state.chapters.filter(c=>c.familiarity>0&&c.familiarity<3).length;
-    $('#review-stats').innerHTML=`<div class="review-stat"><span>本週已完成</span><b>${done} / ${items.length}</b></div><div class="review-stat"><span>逾期待重新安排</span><b>${overdue} 項</b></div><div class="review-stat"><span>待加強章節</span><b>${weak} 個</b></div>`;
-    reviewPlan=makeReview();const changes=reviewPlan.suggestions;
-    $('#review-callout').innerHTML=changes.length?`<b>建議調整 ${changes.length} 項</b>僅逾期未完成任務會移至後續時段；今天與未到期的任務會保留原安排。排程遵守每日可讀時數與休息日。`:`<b>${!state.chapters.length?'尚未建立考試範圍':overdue?'逾期任務目前沒有可安排時段':'目前沒有需要調整的項目'}</b>${!state.chapters.length?'先新增學校與考試範圍，再產生讀書計畫。':overdue?'可調高每日可讀時數，或手動調整逾期任務。':'今天與未到期任務會保留原安排；若需加強，請更新章節熟悉度。'}`;
+    $('#version-label').textContent=`v${state.planVersion}`;const today=todayKey(),weekStartDate=weekStart(parseKey(today)),week=Array.from({length:7},(_,i)=>keyOf(addDays(weekStartDate,i))),items=state.tasks.filter(t=>week.includes(t.date)),done=items.filter(t=>t.done).length,overdue=state.tasks.filter(t=>t.date<today&&!t.done).length,weak=state.chapters.filter(chapter=>chapterIsRead(chapter)&&Number(chapter.familiarity)>=1&&Number(chapter.familiarity)<=2).length;
+    $('#review-stats').innerHTML=`<div class="review-stat"><span>本週已完成</span><b>${done} / ${items.length}</b></div><div class="review-stat"><span>逾期待重新安排</span><b>${overdue} 項</b></div><div class="review-stat"><span>待加強章節 <small>已讀過且熟悉度 1–2</small></span><b>${weak} 個</b></div>`;
+    reviewPlan=makeReview();const changes=reviewPlan.suggestions,counts={overdue:changes.filter(item=>item.type==='overdue').length,review:changes.filter(item=>item.type==='review').length,behind:changes.filter(item=>item.type==='behind').length};
+    $('#review-callout').innerHTML=changes.length?`<b>建議調整 ${changes.length} 項</b>逾期 ${counts.overdue} 項・複習 ${counts.review} 項・進度落後 ${counts.behind} 項。建議排程會遵守每日可讀時數與休息日。`:`<b>${state.targets.length?'目前進度正常':'尚未新增報考學校'}</b>${state.targets.length?'目前沒有逾期、待複習或進度落後的建議。':'新增報考學校與考科後，這裡會依考期顯示進度狀態。'}`;
     $('#review-refresh-meta').textContent=lastReviewRefresh?`最後計算：${fmtDate(lastReviewRefresh.at,{month:'numeric',day:'numeric'})} ${new Intl.DateTimeFormat('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(lastReviewRefresh.at)}・${lastReviewRefresh.changed===null?`共 ${lastReviewRefresh.count} 項建議`:lastReviewRefresh.changed?'建議內容有變化':'建議內容沒有變化'}`:'尚未手動重新計算建議';
-    $('#review-changes').innerHTML=changes.length?changes.map(s=>{const from=s.type==='move'?parseKey(s.from):null,to=s.to?parseKey(s.to):null;return `<div class="change-row"><div><div class="change-label">${s.type==='move'?'目前安排':'加強建議'}</div><div class="change-title">${esc(s.subject)}・${esc(s.title)}</div><div class="change-meta">${from?`${fmtDate(from,{weekday:'short',month:'numeric',day:'numeric'})}・${s.minutes} 分鐘`:'新增練習任務'}</div></div><div class="change-arrow">→</div><div><div class="change-label">建議安排</div><div class="change-title">${to?`${fmtDate(to,{weekday:'short',month:'numeric',day:'numeric'})}・${esc(s.title)}`:'時間不足，需手動安排'}</div><div class="change-meta">${to?`${s.minutes} 分鐘・符合可讀時數`:'可調高時數或延後範圍'}</div></div></div>`;}).join(''):`<div class="empty-state"><b>目前沒有調整建議</b>請先更新每日完成狀態與熟悉度，或檢查這週是否已有待完成任務。</div>`;
-    const reasons=[];if(overdue)reasons.push(['補回逾期未完成任務',`${overdue} 項任務已過安排日期且尚未完成，會優先檢查後續可讀時段。`]);if(weak)reasons.push(['加強熟悉度較低的章節',`${weak} 個章節熟悉度低於 3 分，建議增加短時段複習。`]);reasons.push(['保留可讀時間與休息日','排程檢查每日時數上限，不在休息日安排任務。']);$('#review-reasons').innerHTML=reasons.map(r=>`<div class="reason-item"><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');
+    $('#review-changes').innerHTML=changes.length?changes.map(s=>{const isOverdue=s.type==='overdue',from=isOverdue?parseKey(s.from):null,to=s.to?parseKey(s.to):null,typeLabel=isOverdue?'逾期':s.type==='review'?'複習':'落後',context=(s.targetNames||[]).length?`${s.targetNames.map(esc).join('、')}・`:'';return `<div class="change-row"><div><div class="change-label"><span class="suggestion-kind ${s.type}">${typeLabel}</span>${isOverdue?'目前安排':'規則建議'}</div><div class="change-title">${context}${esc(s.subject)}・${esc(s.title)}</div><div class="change-meta">${from?`${fmtDate(from,{weekday:'short',month:'numeric',day:'numeric'})}・${s.minutes} 分鐘`:`新增任務・${s.minutes} 分鐘`}</div></div><div class="change-arrow">→</div><div><div class="change-label">建議安排</div><div class="change-title">${to?`${fmtDate(to,{weekday:'short',month:'numeric',day:'numeric'})}・${esc(s.title)}`:'未來 7 天沒有可用時段'}</div><div class="change-meta">${to?`${s.minutes} 分鐘・符合可讀時數`:'可調高時數或手動安排'}</div></div></div>`;}).join(''):reviewPlan.progressByTarget.length?`<div class="review-normal"><b>目前進度正常</b><p>各校實際與應有進度如下：</p>${reviewPlan.progressByTarget.map(item=>`<div class="school-progress-compare"><span>${esc(targetLabel(item.target))}</span><b>實際 ${item.actual}% <i>/</i> 應有 ${item.expected}%</b></div>`).join('')}</div>`:'<div class="empty-state"><b>尚未新增報考學校</b>新增學校並設定考科後，才能計算進度建議。</div>';
+    const reasons=[];if(overdue)reasons.push(['補回逾期未完成任務',`${overdue} 項任務已過安排日期且尚未完成，會優先重排到後續可讀時段。`]);if(weak)reasons.push(['安排已讀低熟悉度章節複習',`${weak} 個已讀章節的熟悉度為 1–2 分，將建議 45 分鐘複習。`]);if(reviewPlan.lagging.length)reasons.push(['補足進度落後考科',`${reviewPlan.lagging.length} 個考科低於依考期計算的應有進度 10 個百分點以上。`]);reasons.push(['遵守可讀時間', '建議時段遵守每日可讀上限與休息日。']);$('#review-reasons').innerHTML=reasons.map(r=>`<div class="reason-item"><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');
+  }
+  function weeklySummaryPayload(){
+    const today=parseKey(todayKey()),start=weekStart(today),weekDates=Array.from({length:7},(_,index)=>keyOf(addDays(start,index))),weekTasks=state.tasks.filter(task=>weekDates.includes(task.date)),review=makeReview();
+    return {
+      week:{completedTasks:weekTasks.filter(task=>task.done).length,totalTasks:weekTasks.length},
+      subjectProgress:review.progressByTarget.flatMap(item=>item.subjects.map(subject=>({school:targetLabel(item.target),subject:subject.subject,weight:subject.weight,completedChapters:subject.completedChapters,totalChapters:subject.chapters,actualPercent:subject.actualPercent,expectedPercent:subject.expectedPercent}))),
+      lowFamiliarityChapters:review.lowChapters.map(chapter=>({subject:chapter.subject,name:chapter.name,familiarity:Number(chapter.familiarity),schools:(chapter.goalIds||[]).map(id=>targetById(id)).filter(Boolean).map(targetLabel)})),
+      laggingSubjects:review.progressByTarget.flatMap(item=>item.subjects.filter(subject=>item.target.examDate>=todayKey()&&subject.actual<=subject.expected-.1+Number.EPSILON).map(subject=>({school:targetLabel(item.target),subject:subject.subject,actualPercent:subject.actualPercent,expectedPercent:subject.expectedPercent})))
+    };
+  }
+  async function generateWeeklySummary(){
+    const button=$('[data-action="weekly-summary"]'),host=$('#weekly-summary-result');if(!button||button.disabled||!host)return;
+    const label=button.textContent;button.disabled=true;button.textContent='正在產生…';host.hidden=false;host.textContent='正在根據本週資料整理總結…';
+    let timeoutId;
+    try{
+      const result=await Promise.race([window.GradPathAI.summarizeWeek(weeklySummaryPayload()),new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('AI_TIMEOUT')),15000);})]);
+      const summary=String(result?.summary||'').trim(),tips=Array.isArray(result?.suggestions)?result.suggestions.map(value=>String(value||'').trim()).filter(Boolean):[];
+      if(!summary||[...summary].length>100||tips.length<2||tips.length>3)throw new Error('AI_WEEKLY_SUMMARY_INVALID');
+      host.innerHTML=`<div class="weekly-summary-copy"><p>${esc(summary)}</p><b>下週建議</b><ul>${tips.map(tip=>`<li>${esc(tip)}</li>`).join('')}</ul></div>`;
+    }catch(error){console.warn('GradPath weekly summary failed',error);host.hidden=true;host.textContent='';toast('AI 暫時無法使用');}
+    finally{clearTimeout(timeoutId);button.disabled=false;button.textContent=label;}
   }
   function renderSettings(){
     const host=$('#availability-fields');host.innerHTML=weekdays.map((name,i)=>`<div class="availability-item"><label for="hours-${i}">${name.replace('星期','')}</label><input id="hours-${i}" type="number" min="0" max="12" step="0.5" value="${Number(state.availability[i]||0)}" aria-label="${name}可讀時數"></div>`).join('');
@@ -417,7 +476,7 @@
     toast(!needsSchedule?'已讀完章節目前沒有需要安排的任務。':`目前兩週內沒有可新增的時段${result.skipped?`，${result.skipped} 個章節待安排`:''}。請調高可讀時數，或檢查現有任務。`);
   }
   function refreshReview(){
-    const signature=list=>JSON.stringify(list.map(s=>[s.type,s.taskId||'',s.chapterId||'',s.from||'',s.to||'',Number(s.minutes||0),s.title||'']));
+    const signature=list=>JSON.stringify(list.map(s=>[s.type,s.taskId||'',s.chapterId||'',s.from||'',s.to||'',Number(s.minutes||0),s.title||'',(s.targetIds||[]).join(',')]));
     const previousSignature=lastReviewRefresh?.signature,next=makeReview(),nextSignature=signature(next.suggestions);
     const changed=previousSignature===undefined?null:previousSignature!==nextSignature;
     reviewPlan=next;lastReviewRefresh={at:new Date(),signature:nextSignature,changed,count:next.suggestions.length};renderReview();
@@ -425,7 +484,7 @@
   }
   function applyReview(){
     const proposals=reviewPlan||makeReview();let changed=0;const snapshot=state.tasks.map(t=>({...t,goalIds:[...t.goalIds]}));
-    proposals.suggestions.forEach(s=>{if(!s.to)return;if(s.type==='move'){const t=state.tasks.find(x=>x.id===s.taskId);if(t&&!t.done){t.date=s.to;changed++;}}else{const c=chapterById(s.chapterId);if(c){state.tasks.push({id:`review-${Date.now()}-${changed}`,chapterId:c.id,subject:c.subject,title:s.title,description:'熟悉度較低，安排短時段複習。',date:s.to,minutes:s.minutes,goalIds:[...c.goalIds],done:false,familiarity:c.familiarity,completedAt:null,kind:'reinforcement'});changed++;}}});
+    proposals.suggestions.forEach(s=>{if(!s.to)return;if(s.type==='overdue'){const task=state.tasks.find(item=>item.id===s.taskId);if(task&&!task.done){task.date=s.to;changed++;}return;}let chapter=chapterById(s.chapterId);if(!chapter)chapter=comprehensiveChapter(s.subject,true);if(!chapter)return;const isReview=s.type==='review';state.tasks.push({id:`review-${Date.now()}-${changed}`,chapterId:chapter.id,subject:s.subject,title:s.title,description:isReview?'已讀章節熟悉度較低，安排 45 分鐘複習。':'依考期與目前章節進度，安排一項進度補強任務。',date:s.to,minutes:s.minutes,goalIds:[...(s.goalIds?.length?s.goalIds:chapter.goalIds)],done:false,familiarity:chapter.familiarity??null,completedAt:null,kind:isReview?'reinforcement':'review'});changed++;});
     if(changed){state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:snapshot});state.planVersion++;save();render();toast('已採用整份調整，並建立新版本');}else toast('目前沒有可自動安排的建議，原計畫已保留');
   }
   function openHistoryDialog(){
@@ -481,7 +540,7 @@
       case'select-date':state.selectedDate=action.dataset.date;if(state.planView==='month')state.planView='day';save();render();break;
       case'parse-scope':parseScopeFromDialog();break;case'save-checkin':state.dailyNotes[state.selectedDate||todayKey()]=$('#daily-note').value;save();toast('今日回報已儲存');break;
       case'add-common-chapters':addCommonChaptersToScope();break;
-      case'accept-review':applyReview();break;case'ignore-review':toast('已忽略建議，原計畫保持不變');break;case'refresh-review':refreshReview();break;case'save-settings':{const vals=weekdays.map((_,i)=>Math.max(0,Math.min(12,Number($(`#hours-${i}`).value||0))));state.availability=vals;save();render();toast('可讀時間已儲存');break;}
+      case'accept-review':applyReview();break;case'ignore-review':toast('已忽略建議，原計畫保持不變');break;case'refresh-review':refreshReview();break;case'weekly-summary':generateWeeklySummary();break;case'save-settings':{const vals=weekdays.map((_,i)=>Math.max(0,Math.min(12,Number($(`#hours-${i}`).value||0))));state.availability=vals;save();render();toast('可讀時間已儲存');break;}
       case'reset-demo':if(confirm('重設會清除此帳戶所有學校、章節、任務與回報，變更會同步到其他裝置。確定繼續？')){const next=Store.storage.reset();Object.keys(state).forEach(k=>delete state[k]);Object.assign(state,next);save();render();toast('已清除此帳戶的計畫');}break;
       case'notifications':showNotifications();break;case'close-dialog':closeDialog();break;
       case'plan-history':openHistoryDialog();break;case'restore-version':restoreVersion(Number(action.dataset.index));break;

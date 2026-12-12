@@ -16,7 +16,7 @@
   const dateAt=(base,offset)=>{const d=new Date(base);d.setDate(d.getDate()+offset);return dateKey(d);};
   function createSeed(){
     const today=new Date();today.setHours(0,0,0,0);
-    return {version:1,targets:[],chapters:[],tasks:[],availability:[3,3,3,3,3,3,3],dailyNotes:{},planVersion:1,history:[],archivedTasks:[],selectedDate:dateKey(today),weekOffset:0,monthOffset:0,planView:'week'};
+    return {version:1,targets:[],chapters:[],tasks:[],availability:[3,3,3,3,3,3,3],dailyNotes:{},planVersion:1,history:[],archivedTasks:[],studyStartDate:dateKey(today),selectedDate:dateKey(today),weekOffset:0,monthOffset:0,planView:'week'};
   }
 
   const storage={

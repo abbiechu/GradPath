@@ -473,15 +473,25 @@ textarea:focus-visible {
 .review-stat { border-right: 1px solid var(--line); padding: 13px 17px; }
 .review-stat:last-child { border-right: 0; }
 .review-stat span { display: block; color: var(--muted); font-size: 11px; }
+.review-stat span small { display: inline-block; margin-left: 3px; font-size: 9px; font-weight: 500; }
 .review-stat b { display: block; margin-top: 3px; font-family: var(--serif); font-size: 23px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .pill { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 1px; padding: 4px 7px; background: var(--surface-muted); color: var(--pine); font-size: 10px; font-weight: 680; white-space: nowrap; }
 .ai-pill { border-color: #d2b58c; background: var(--ochre-soft); color: #6e501f; }
+.review-heading-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.weekly-summary-result { margin-top: 13px; border-left: 3px solid var(--pine); padding: 12px 15px; background: #eef1e9; }
+.weekly-summary-copy > p { margin: 0 0 10px; color: var(--ink); font-size: 13px; line-height: 1.7; }
+.weekly-summary-copy > b { color: var(--pine); font-size: 11px; }
+.weekly-summary-copy ul { display: grid; gap: 4px; margin: 5px 0 0; padding-left: 19px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .review-callout { border-left: 3px solid var(--accent); padding: 13px 15px; background: var(--accent-soft); color: #5f342a; font-size: 12px; line-height: 1.55; }
 .review-callout b { display: block; margin-bottom: 3px; color: #3f2b25; font-size: 13px; }
 .review-refresh-meta { margin: 10px 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .review-changes { margin-top: 6px; }
 .change-row { display: grid; grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr); align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding: 14px 0; }
 .change-label { margin-bottom: 4px; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .55px; }
+.suggestion-kind { display: inline-block; margin-right: 6px; border: 1px solid var(--line); padding: 1px 5px; background: var(--surface-muted); color: var(--pine); font-size: 9px; font-weight: 750; letter-spacing: 0; }
+.suggestion-kind.overdue { border-color: #d9b7a9; background: #f4e5df; color: #8d3928; }
+.suggestion-kind.review { border-color: #dccb9d; background: #f4eedc; color: #71571f; }
+.suggestion-kind.behind { border-color: #b7c9bb; background: #e7eee7; color: #285648; }
 .change-title { font-size: 12px; font-weight: 700; line-height: 1.45; }
 .change-meta { margin-top: 4px; color: var(--muted); font-size: 10px; }
 .change-arrow { color: var(--accent); text-align: center; font-size: 17px; }
@@ -490,6 +500,12 @@ textarea:focus-visible {
 .reason-item:last-child { border-bottom: 0; padding-bottom: 0; }
 .reason-item b { font-size: 12px; }
 .reason-item p { margin: 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.review-normal > b { display: block; color: var(--pine); font-size: 13px; }
+.review-normal > p { margin: 3px 0 8px; color: var(--muted); font-size: 11px; }
+.school-progress-compare { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding: 9px 0; font-size: 11px; }
+.school-progress-compare > span { color: var(--ink); font-weight: 650; }
+.school-progress-compare > b { color: var(--pine); font-size: 10px; white-space: nowrap; }
+.school-progress-compare i { padding: 0 3px; color: var(--muted); font-style: normal; }
 
 .target-cards { display: grid; grid-template-columns: 1fr; }
 .target-card { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); column-gap: 35px; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; padding: 21px 4px 23px; background: transparent; cursor: pointer; transition: background-color .15s ease, box-shadow .15s ease; }
@@ -706,6 +722,9 @@ textarea:focus-visible {
   .review-stats { margin-bottom: 16px; }
   .review-stat { padding: 10px 9px; }
   .review-stat b { font-size: 20px; }
+  .review-heading-actions { align-items: flex-end; flex-direction: column; gap: 5px; }
+  .review-heading-actions .button { padding-right: 8px; padding-left: 8px; font-size: 10px; }
+  .school-progress-compare { align-items: flex-start; flex-direction: column; gap: 2px; }
   .demo-tag { font-size: 9px; }
   .top-user { font-size: 11px; }
   .school-detail-topline .eyebrow { display: none; }
