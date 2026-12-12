@@ -494,7 +494,7 @@
     const replaceable=state.tasks.filter(t=>t.kind==='generated'&&!t.done&&t.date>=startKey&&t.date<=endKey);
     const retained=state.tasks.filter(t=>!replaceable.includes(t));
     const result=Planner.generateTasks({chapters:state.chapters,targets:state.targets,availability:state.availability,tasks:retained,startDate:startKey,today:todayKey(),days:14,minutes:60});
-    if(result.tasks.length){state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:state.tasks.map(t=>({...t,goalIds:[...t.goalIds]}))});state.tasks=[...retained,...result.tasks];state.planVersion++;save();render();toast(`已重新安排 ${result.tasks.length} 項任務${result.skipped?`，${result.skipped} 個章節尚無可用時段`:''}`);return;}
+    if(result.tasks.length){state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:state.tasks.map(t=>({...t,goalIds:[...t.goalIds]}))});state.tasks=[...retained,...result.tasks];state.planVersion++;save();render();toast(`已安排未來兩週 ${result.tasks.length} 項任務，其餘 ${result.skipped} 個章節會在之後重新產生計畫時排入。`);return;}
     const readGenerated=replaceable.filter(task=>{const chapter=chapterById(task.chapterId);return chapter&&chapterIsRead(chapter);});
     if(readGenerated.length){
       const snapshot=state.tasks.map(task=>({...task,goalIds:[...(task.goalIds||[])]})),dropIds=new Set();let changed=false;
@@ -502,7 +502,7 @@
       if(changed){state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:snapshot});state.tasks=state.tasks.filter(task=>!dropIds.has(task.id));state.planVersion++;save();render();toast('已更新計畫：已讀章節改為複習或不再排入首輪');return;}
     }
     const needsSchedule=state.chapters.some(chapter=>!chapterIsRead(chapter)||(Number(chapter.familiarity??3)>=1&&Number(chapter.familiarity??3)<=2));
-    toast(!needsSchedule?'已讀完章節目前沒有需要安排的任務。':`目前兩週內沒有可新增的時段${result.skipped?`，${result.skipped} 個章節待安排`:''}。請調高可讀時數，或檢查現有任務。`);
+    toast(!needsSchedule?'已讀完章節目前沒有需要安排的任務。':'未來兩週內沒有章節能排入，請調高可讀時數後再試。');
   }
   function refreshReview(){
     const signature=list=>JSON.stringify(list.map(s=>[s.type,s.taskId||'',s.chapterId||'',s.from||'',s.to||'',Number(s.minutes||0),s.title||'',(s.targetIds||[]).join(',')]));
