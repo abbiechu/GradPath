@@ -208,7 +208,7 @@
   }
   function makeReview(){
     const today=todayKey(),endOfWeek=keyOf(addDays(parseKey(today),6));
-    const overdue=Planner.buildReviewSuggestions({tasks:state.tasks,chapters:[],availability:state.availability,today}).suggestions.map(suggestion=>({...suggestion,type:'overdue'}));
+    const overdue=Planner.buildReviewSuggestions({tasks:state.tasks,chapters:[],availability:state.availability,today}).map(suggestion=>({...suggestion,type:'overdue'}));
     const suggestions=[...overdue],reservations=state.tasks.filter(task=>task.date>=today&&task.date<=endOfWeek).map(task=>({...task}));
     overdue.forEach(suggestion=>{if(suggestion.to&&suggestion.to<=endOfWeek)reservations.push({date:suggestion.to,minutes:suggestion.minutes,id:`review-reservation-${suggestions.length}`});});
     const allocateNextWeek=minutes=>{
@@ -246,6 +246,7 @@
     return {suggestions,progressByTarget,lowChapters,lagging:[...behindGroups.values()]};
   }
   function renderReview(){
+    try{
     $('#version-label').textContent=`v${state.planVersion}`;const today=todayKey(),weekStartDate=weekStart(parseKey(today)),week=Array.from({length:7},(_,i)=>keyOf(addDays(weekStartDate,i))),items=state.tasks.filter(t=>week.includes(t.date)),done=items.filter(t=>t.done).length,overdue=state.tasks.filter(t=>t.date<today&&!t.done).length,weak=state.chapters.filter(chapter=>chapterIsRead(chapter)&&Number(chapter.familiarity)>=1&&Number(chapter.familiarity)<=2).length;
     $('#review-stats').innerHTML=`<div class="review-stat"><span>本週已完成</span><b>${done} / ${items.length}</b></div><div class="review-stat"><span>逾期待重新安排</span><b>${overdue} 項</b></div><div class="review-stat"><span>待加強章節 <small>已讀過且熟悉度 1–2</small></span><b>${weak} 個</b></div>`;
     reviewPlan=makeReview();const changes=reviewPlan.suggestions,counts={overdue:changes.filter(item=>item.type==='overdue').length,review:changes.filter(item=>item.type==='review').length,behind:changes.filter(item=>item.type==='behind').length};
@@ -253,6 +254,14 @@
     $('#review-refresh-meta').textContent=lastReviewRefresh?`最後計算：${fmtDate(lastReviewRefresh.at,{month:'numeric',day:'numeric'})} ${new Intl.DateTimeFormat('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(lastReviewRefresh.at)}・${lastReviewRefresh.changed===null?`共 ${lastReviewRefresh.count} 項建議`:lastReviewRefresh.changed?'建議內容有變化':'建議內容沒有變化'}`:'尚未手動重新計算建議';
     $('#review-changes').innerHTML=changes.length?changes.map(s=>{const isOverdue=s.type==='overdue',from=isOverdue?parseKey(s.from):null,to=s.to?parseKey(s.to):null,typeLabel=isOverdue?'逾期':s.type==='review'?'複習':'落後',context=(s.targetNames||[]).length?`${s.targetNames.map(esc).join('、')}・`:'';return `<div class="change-row"><div><div class="change-label"><span class="suggestion-kind ${s.type}">${typeLabel}</span>${isOverdue?'目前安排':'規則建議'}</div><div class="change-title">${context}${esc(s.subject)}・${esc(s.title)}</div><div class="change-meta">${from?`${fmtDate(from,{weekday:'short',month:'numeric',day:'numeric'})}・${s.minutes} 分鐘`:`新增任務・${s.minutes} 分鐘`}</div></div><div class="change-arrow">→</div><div><div class="change-label">建議安排</div><div class="change-title">${to?`${fmtDate(to,{weekday:'short',month:'numeric',day:'numeric'})}・${esc(s.title)}`:'未來 7 天沒有可用時段'}</div><div class="change-meta">${to?`${s.minutes} 分鐘・符合可讀時數`:'可調高時數或手動安排'}</div></div></div>`;}).join(''):reviewPlan.progressByTarget.length?`<div class="review-normal"><b>目前進度正常</b><p>各校實際與應有進度如下：</p>${reviewPlan.progressByTarget.map(item=>`<div class="school-progress-compare"><span>${esc(targetLabel(item.target))}</span><b>實際 ${item.actual}% <i>/</i> 應有 ${item.expected}%</b></div>`).join('')}</div>`:'<div class="empty-state"><b>尚未新增報考學校</b>新增學校並設定考科後，才能計算進度建議。</div>';
     const reasons=[];if(overdue)reasons.push(['補回逾期未完成任務',`${overdue} 項任務已過安排日期且尚未完成，會優先重排到後續可讀時段。`]);if(weak)reasons.push(['安排已讀低熟悉度章節複習',`${weak} 個已讀章節的熟悉度為 1–2 分，將建議 45 分鐘複習。`]);if(reviewPlan.lagging.length)reasons.push(['補足進度落後考科',`${reviewPlan.lagging.length} 個考科低於依考期計算的應有進度 10 個百分點以上。`]);reasons.push(['遵守可讀時間', '建議時段遵守每日可讀上限與休息日。']);$('#review-reasons').innerHTML=reasons.map(r=>`<div class="reason-item"><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');
+    }catch(error){
+      console.error('GradPath weekly review rendering failed',error);
+      const message='<div class="empty-state"><b>建議計算失敗</b>請稍後重新整理建議。</div>';
+      const callout=$('#review-callout'),changes=$('#review-changes'),reasons=$('#review-reasons');
+      if(callout)callout.innerHTML='<b>建議計算失敗</b>週回顧建議暫時無法顯示。';
+      if(changes)changes.innerHTML=message;
+      if(reasons)reasons.innerHTML='';
+    }
   }
   function weeklySummaryPayload(){
     const today=parseKey(todayKey()),start=weekStart(today),weekDates=Array.from({length:7},(_,index)=>keyOf(addDays(start,index))),weekTasks=state.tasks.filter(task=>weekDates.includes(task.date)),review=makeReview();

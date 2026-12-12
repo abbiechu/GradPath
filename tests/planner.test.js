@@ -47,3 +47,9 @@ test('weekly review preserves completed tasks and assigns pending work only into
   moved.forEach(s=>proposalLoads[s.to]=(proposalLoads[s.to]||0)+s.minutes);
   for(const [date,minutes] of Object.entries(proposalLoads))assert.ok(minutes<=availability[Planner.weekdayIndex(date)]*60);
 });
+
+test('weekly review returns no suggestions without throwing when there are no overdue tasks',()=>{
+  const suggestions=Planner.buildReviewSuggestions({tasks:[],chapters:[],availability,today:'2026-12-07'});
+  assert.ok(Array.isArray(suggestions));
+  assert.deepEqual(suggestions,[]);
+});
