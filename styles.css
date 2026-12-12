@@ -193,7 +193,9 @@ textarea:focus-visible {
 .text-button.light { color: #f3c2a9; }
 .text-button.light:hover { background: rgba(255, 255, 255, .1); }
 .sidebar-targets { display: grid; gap: 12px; padding: 7px 11px; }
-.sidebar-target { display: flex; gap: 9px; color: #e0e8e1; font-size: 12px; line-height: 1.4; }
+.sidebar-target { width: 100%; display: flex; align-items: flex-start; gap: 9px; border: 0; border-left: 2px solid transparent; padding: 7px 8px; background: transparent; color: #e0e8e1; text-align: left; font-size: 12px; line-height: 1.4; }
+.sidebar-target:hover, .sidebar-target.selected { border-left-color: #f3c2a9; background: rgba(255, 255, 255, .08); color: #fffaf1; }
+.sidebar-target .target-dot { margin-top: 5px; }
 .sidebar-target small { display: block; margin-top: 3px; color: #adc1b5; font-size: 10px; }
 
 .target-dot {
@@ -494,6 +496,9 @@ textarea:focus-visible {
 .target-card:last-child { border-bottom: 1px solid var(--line-strong); }
 .target-card-head { grid-column: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .target-card h2 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 650; line-height: 1.3; }
+.target-title-button { display: inline-flex; align-items: baseline; gap: 8px; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.target-title-button:hover { color: var(--accent-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.target-title-button .target-dot { align-self: center; }
 .target-card p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
 .target-meta { grid-column: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 14px; padding: 11px 0 0; border-top: 1px solid var(--line); background: transparent; }
 .target-meta span { color: var(--muted); font-size: 11px; }
@@ -523,6 +528,44 @@ textarea:focus-visible {
 .subject-chapter-list { padding: 0 0 5px 10px; }
 .subject-chapter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; }
 .subject-chapter-title { min-width: 0; color: var(--ink); font-size: 11px; line-height: 1.45; }
+.school-detail { max-width: 1120px; margin: 0 auto; }
+.school-detail-topline { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line-strong); padding: 2px 0 12px; }
+.school-detail-topline .eyebrow { margin: 0; }
+.back-link { border: 0; padding: 0; background: transparent; color: var(--pine); font-size: 12px; font-weight: 700; }
+.back-link:hover { color: var(--accent-deep); }
+.school-detail-hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(160px, .55fr) minmax(170px, .65fr); align-items: end; gap: 30px; border-bottom: 1px solid var(--line-strong); padding: 31px 0 25px; }
+.school-detail-title .eyebrow { margin: 0 0 8px; }
+.school-detail-title h1 { margin: 0; font-family: var(--serif); font-size: clamp(32px, 4vw, 49px); font-weight: 650; line-height: 1.18; letter-spacing: -.6px; }
+.school-detail-source { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
+.school-detail-source a { color: var(--pine); font-size: 11px; font-weight: 650; text-underline-offset: 3px; }
+.school-detail-progress { padding-left: 19px; border-left: 1px solid var(--line); }
+.school-detail-progress > span, .school-detail-exam > span { display: block; color: var(--muted); font-size: 11px; }
+.school-detail-progress > b { display: block; margin: 2px 0 7px; color: var(--pine); font-family: var(--serif); font-size: 37px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.school-detail-progress > b small { margin-left: 2px; font: 600 17px var(--serif); }
+.school-detail-progress .progress { height: 5px; }
+.school-detail-progress > small, .school-detail-exam > small { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; }
+.school-detail-exam { padding-left: 19px; border-left: 1px solid var(--line); }
+.school-detail-exam > b { display: block; margin-top: 5px; color: var(--ink); font-size: 15px; }
+.school-detail-note { max-width: 780px; margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.65; }
+.school-detail-section { margin-top: 28px; }
+.school-detail-section-head { display: flex; align-items: end; justify-content: space-between; gap: 15px; margin-bottom: 10px; }
+.school-detail-section-head .eyebrow { margin: 0 0 3px; }
+.school-detail-section-head h2 { margin: 0; font-family: var(--serif); font-size: 23px; font-weight: 650; }
+.school-subjects { border-top: 1px solid var(--line-strong); }
+.school-subjects .subject-progress summary { grid-template-columns: minmax(0, 1fr) auto; }
+.school-recent-tasks, .school-shared-list { border-top: 1px solid var(--line-strong); }
+.school-task-item { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 13px; border-bottom: 1px solid var(--line); padding: 8px 0; }
+.school-task-date { color: var(--muted); font-size: 11px; font-weight: 650; }
+.school-task-item .task-row { border: 0; padding: 5px 0; }
+.school-detail-empty { border-bottom: 1px solid var(--line); padding: 15px 2px; color: var(--muted); font-size: 12px; }
+.shared-chapter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 11px 0; }
+.shared-chapter-row b, .shared-chapter-row span:not(.pill) { display: block; }
+.shared-chapter-row b { font-size: 12px; }
+.shared-chapter-row span:not(.pill) { margin-top: 3px; color: var(--muted); font-size: 10px; }
+.school-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 27px; border-top: 1px solid var(--line-strong); padding-top: 15px; }
+.school-not-found { max-width: 620px; margin: 10vh auto; border-top: 3px solid var(--accent); padding: 28px 0; }
+.school-not-found h1 { margin: 0; font-family: var(--serif); font-size: 38px; }
+.school-not-found .subheading { margin: 9px 0 22px; }
 .chapter-read-label, .chapter-familiarity-label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; white-space: nowrap; }
 .chapter-read-label input[type="checkbox"] { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--pine); }
 .chapter-familiarity-label select { width: auto; height: 27px; min-width: 42px; border: 1px solid var(--line-strong); border-radius: 0; padding: 0 5px; background: var(--surface); color: var(--ink); font-size: 11px; }
@@ -598,6 +641,10 @@ textarea:focus-visible {
   .sidebar { display: none; }
   .topbar { height: 56px; padding: 0 17px; }
   .breadcrumb { display: none; }
+  body[data-current-screen="school"] .breadcrumb { min-width: 0; display: flex; flex: 1 1 auto; gap: 5px; overflow: hidden; font-size: 10px; white-space: nowrap; }
+  body[data-current-screen="school"] .breadcrumb > #breadcrumb-title { flex: none; }
+  body[data-current-screen="school"] #school-breadcrumb { min-width: 0; display: flex; gap: 4px; overflow: hidden; }
+  body[data-current-screen="school"] #school-breadcrumb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .top-actions { margin-left: auto; gap: 9px; }
   .notification-button { width: 36px; padding: 0; }
   .notification-label { display: none; }
@@ -641,6 +688,19 @@ textarea:focus-visible {
   .review-stat b { font-size: 20px; }
   .demo-tag { font-size: 9px; }
   .top-user { font-size: 11px; }
+  .school-detail-topline .eyebrow { display: none; }
+  .school-detail-hero { grid-template-columns: minmax(0, 1fr) minmax(105px, .55fr); gap: 18px 14px; padding: 23px 0 19px; }
+  .school-detail-title { grid-column: 1 / -1; }
+  .school-detail-title h1 { font-size: 34px; }
+  .school-detail-progress, .school-detail-exam { padding-left: 12px; }
+  .school-detail-progress > b { font-size: 31px; }
+  .school-detail-section { margin-top: 23px; }
+  .school-detail-section-head { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .school-detail-section-head h2 { font-size: 21px; }
+  .school-task-item { grid-template-columns: 1fr; gap: 0; padding: 9px 0; }
+  .school-task-date { padding-left: 2px; }
+  .school-detail-actions { flex-direction: column; }
+  .school-detail-actions .button { width: 100%; }
 }
 
 @media (max-width: 480px) {

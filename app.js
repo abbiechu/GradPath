@@ -9,7 +9,7 @@
   const weekdays=['星期一','星期二','星期三','星期四','星期五','星期六','星期日'];
   const weekdayShort=['一','二','三','四','五','六','日'];
   const subjectColors=['blue','teal','orange'];
-  let currentScreen='overview',toastTimer=null,parsedChapters=[],parsedSource='basic',parsedScopeText=null,scopeParsing=false,scopeParseButton=null,reviewPlan=null,lastReviewRefresh=null;
+  let currentScreen='overview',currentSchoolId=null,toastTimer=null,parsedChapters=[],parsedSource='basic',parsedScopeText=null,scopeParsing=false,scopeParseButton=null,reviewPlan=null,lastReviewRefresh=null;
   if(!state.selectedDate)state.selectedDate=Store.dateKey(new Date());
   if(state.weekOffset===undefined)state.weekOffset=0;
   if(state.monthOffset===undefined)state.monthOffset=0;
@@ -43,7 +43,21 @@
   const subjectColor=subject=>subjectColors[Math.max(0,[...new Set(state.chapters.map(c=>c.subject))].indexOf(subject))%subjectColors.length];
   const save=()=>Store.storage.save(state);
   function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2400);}
-  function go(name){if(!screens[name]||(currentScreen===name&&window.location.hash===`#${name}`))return;currentScreen=name;$$('[data-page]').forEach(s=>s.hidden=s.dataset.page!==name);$$('[data-screen]').forEach(b=>{const on=b.dataset.screen===name;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#breadcrumb-title').textContent=screens[name];window.location.hash=name;render();window.scrollTo({top:0,behavior:'smooth'});}
+  function go(name){if(!screens[name])return;const nextHash=`#${name}`;if(window.location.hash===nextHash){applyLocationRoute(false);return;}window.location.hash=name;}
+  function goSchool(id){if(!id)return;const nextHash=`#school/${encodeURIComponent(id)}`;if(window.location.hash===nextHash){applyLocationRoute();return;}window.location.hash=`school/${encodeURIComponent(id)}`;}
+  function applyLocationRoute(scroll=true){
+    const raw=window.location.hash.replace(/^#/,''),schoolRoute=raw.startsWith('school/');
+    try{currentSchoolId=schoolRoute?decodeURIComponent(raw.slice('school/'.length)):null;}catch{currentSchoolId=null;}
+    currentScreen=schoolRoute?'school':(screens[raw]?raw:'overview');
+    const activeScreen=currentScreen==='school'?'targets':currentScreen;
+    $$('[data-page]').forEach(section=>section.hidden=section.dataset.page!==currentScreen);
+    $$('[data-screen]').forEach(button=>{const active=button.dataset.screen===activeScreen;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
+    document.body.dataset.currentScreen=currentScreen;
+    $('#breadcrumb-title').textContent=currentScreen==='school'?'報考學校':screens[currentScreen];
+    const crumbTarget=targetById(currentSchoolId),schoolCrumb=$('#school-breadcrumb');schoolCrumb.hidden=currentScreen!=='school'||!crumbTarget;
+    $('#school-breadcrumb-name').textContent=crumbTarget?targetLabel(crumbTarget):'';
+    render();if(scroll)window.scrollTo({top:0,behavior:'smooth'});
+  }
   function showDialog(html){$('#dialog-content').innerHTML=html;$('#app-dialog').showModal();}
   function closeDialog(){$('#app-dialog').close();$('#dialog-content').innerHTML='';}
 
@@ -94,9 +108,9 @@
   function noTargetsPrompt(){return '<div class="panel empty-state first-target-prompt"><b>還沒有報考學校</b><p>先新增第一所學校，再整理考科與考試範圍。</p><button class="button primary" data-action="add-first-school">＋ 新增第一所學校</button></div>';}
   function renderNoTargetPrompts(){const empty=!state.targets.length;$$('[data-no-targets]').forEach(host=>{host.hidden=!empty;host.innerHTML=empty?noTargetsPrompt():'';});}
   if(cleanOrphanStudyData())save();
-  function render(){renderNoTargetPrompts();renderSidebar();renderOverview();renderTargets();renderPlan();renderCheckin();renderReview();renderSettings();}
+  function render(){renderNoTargetPrompts();renderSidebar();renderOverview();renderTargets();renderSchoolDetail();renderPlan();renderCheckin();renderReview();renderSettings();}
   function renderSidebar(){
-    $('#sidebar-targets').innerHTML=state.targets.length?state.targets.map((t,i)=>`<div class="sidebar-target"><span class="target-dot ${i%2?'teal':''}"></span><div>${esc(targetLabel(t))}<small>${esc(t.department)}</small></div></div>`).join(''):'<p class="muted small">尚未新增目標</p>';
+    $('#sidebar-targets').innerHTML=state.targets.length?state.targets.map((t,i)=>{const selected=currentScreen==='school'&&currentSchoolId===t.id;return `<button class="sidebar-target ${selected?'selected':''}" data-action="open-school" data-id="${esc(t.id)}" ${selected?'aria-current="page"':''}><span class="target-dot ${i%2?'teal':''}"></span><span>${esc(targetLabel(t))}<small>${esc(t.department)}</small></span></button>`;}).join(''):'<p class="muted small">尚未新增目標</p>';
   }
   function renderOverview(){
     const today=parseKey(todayKey()),week=weekStart(today),weekDates=Array.from({length:7},(_,i)=>keyOf(addDays(week,i)));
@@ -126,15 +140,37 @@
     if(!state.targets.length){host.innerHTML='<div class="panel empty-state"><b>還沒有報考學校</b><p>從清單選擇學校，或自行輸入；之後可修改考試日期、考科與配分。</p><p><button class="button primary" data-action="add-first-school">＋ 新增第一所學校</button></p></div>';return;}
     const expanded=new Set($$('.subject-progress[open]').map(detail=>detail.dataset.progressKey));
     host.innerHTML=state.targets.map((t,index)=>{
-      const chapters=state.chapters.filter(chapter=>(chapter.goalIds||[]).includes(t.id)),subjects=[...new Set([...(t.subjects||[]),...chapters.map(chapter=>chapter.subject)])],date=parseKey(t.examDate),days=Math.max(0,Math.ceil((date-new Date(new Date().setHours(0,0,0,0)))/86400000));
-      const subjectRows=subjects.map(subject=>{
-        const progress=subjectReadProgress(t,subject),weight=t.subjectWeights?.[subject],key=`${t.id}::${subject}`,isOpen=expanded.has(key);
-        if(!progress.chapters.length)return `<details class="subject-progress" data-progress-key="${esc(key)}" ${isOpen?'open':''}><summary><span class="subject-progress-name">${esc(subject)}${weight!=null?`<small>${esc(weight)}%</small>`:''}</span><span class="subject-progress-empty">尚未加入章節</span></summary><div class="subject-chapter-empty">這個考科還沒有章節，請使用「整理範圍＋」加入。</div></details>`;
-        const segments=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Number(chapter.familiarity??3),tone=read?(familiarity>=4?'read-strong':'read-soft'):'unread';return `<span class="chapter-progress-segment ${tone}" title="${esc(chapter.name)}・${read?'已讀完':'未讀完'}"></span>`;}).join('');
-        const rows=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Math.max(1,Math.min(5,Number(chapter.familiarity)||3));return `<div class="subject-chapter-row"><span class="subject-chapter-title">${esc(chapter.name)}</span><label class="chapter-read-label"><input type="checkbox" data-manual-chapter="${esc(chapter.id)}" ${read?'checked':''}><span>已讀完</span></label><label class="chapter-familiarity-label"><span>熟悉度</span><select data-chapter-familiarity="${esc(chapter.id)}" aria-label="${esc(chapter.name)}熟悉度">${[1,2,3,4,5].map(rating=>`<option value="${rating}" ${rating===familiarity?'selected':''}>${rating}</option>`).join('')}</select></label></div>`;}).join('');
-        return `<details class="subject-progress" data-progress-key="${esc(key)}" ${isOpen?'open':''}><summary><span class="subject-progress-name">${esc(subject)}${weight!=null?`<small>${esc(weight)}%</small>`:''}</span><span class="subject-progress-count">${progress.read.length} / ${progress.chapters.length} 章・${progress.percent}%</span><span class="chapter-progress-bar" role="progressbar" aria-label="${esc(subject)}已讀章節進度" aria-valuenow="${progress.read.length}" aria-valuemin="0" aria-valuemax="${progress.chapters.length}">${segments}</span><span class="subject-progress-meta">熟悉 ${progress.familiar} 章</span></summary><div class="subject-chapter-list">${rows}</div></details>`;
-      }).join('');
-      return `<article class="target-card"><div class="target-card-head"><div><h2><span class="target-dot ${index%2?'teal':''}"></span>${esc(targetLabel(t))}</h2><p>${esc(t.department)}</p></div><button class="text-button" data-action="delete-target" data-id="${esc(t.id)}" aria-label="刪除 ${esc(targetLabel(t))}">移除</button></div><div class="target-meta"><span>考試日期<b>${fullDate(date)}</b></span><span>距離考試<b>${days} 天</b></span></div><div class="subject-block"><div class="subject-block-head"><b>考科進度與配分</b><button class="link-button" data-action="add-scope" data-id="${esc(t.id)}">整理範圍＋</button></div><div class="subject-progress-list">${subjectRows||'<span class="muted small">尚未設定考科</span>'}</div><p class="muted small">配分合計 ${subjects.reduce((sum,subject)=>sum+Number(t.subjectWeights?.[subject]||0),0)}%・已讀完定義：手動標記或完成至少一項任務</p></div></article>`;
+      const chapters=state.chapters.filter(chapter=>(chapter.goalIds||[]).includes(t.id)),subjects=[...new Set([...(t.subjects||[]),...chapters.map(chapter=>chapter.subject)])],date=parseKey(t.examDate),days=Math.max(0,Math.ceil((date-new Date(new Date().setHours(0,0,0,0)))/86400000)),subjectRows=renderTargetSubjectProgress(t,expanded);
+      return `<article class="target-card"><div class="target-card-head"><div><h2><button class="target-title-button" data-action="open-school" data-id="${esc(t.id)}"><span class="target-dot ${index%2?'teal':''}"></span>${esc(targetLabel(t))}</button></h2><p>${esc(t.department)}</p></div><button class="text-button" data-action="delete-target" data-id="${esc(t.id)}" aria-label="刪除 ${esc(targetLabel(t))}">移除</button></div><div class="target-meta"><span>考試日期<b>${fullDate(date)}</b></span><span>距離考試<b>${days} 天</b></span></div><div class="subject-block"><div class="subject-block-head"><b>考科進度與配分</b><button class="link-button" data-action="add-scope" data-id="${esc(t.id)}">整理範圍＋</button></div><div class="subject-progress-list">${subjectRows||'<span class="muted small">尚未設定考科</span>'}</div><p class="muted small">配分合計 ${subjects.reduce((sum,subject)=>sum+Number(t.subjectWeights?.[subject]||0),0)}%・已讀完定義：手動標記或完成至少一項任務</p></div></article>`;
+    }).join('');
+  }
+  function targetPreset(target){
+    const presets=Array.isArray(window.GRADPATH_SCHOOLS)?window.GRADPATH_SCHOOLS:[];
+    return presets.find(item=>item.school===target.school&&item.department===target.department)||null;
+  }
+  function renderSchoolDetail(){
+    const host=$('#school-detail-content');if(!host)return;
+    const target=targetById(currentSchoolId);
+    if(currentScreen!=='school'){host.innerHTML='';return;}
+    if(!target){host.innerHTML='<div class="school-not-found"><p class="eyebrow">報考學校</p><h1>找不到這所學校</h1><p class="subheading">這所學校可能已移除，或連結已失效。</p><button class="button primary" data-action="return-to-targets">返回報考學校</button></div>';return;}
+    const examDate=parseKey(target.examDate),today=parseKey(todayKey()),diff=Math.ceil((examDate-today)/86400000),distance=diff>0?`距離考試 ${diff} 天`:diff===0?'今天考試':`考試已過 ${Math.abs(diff)} 天`;
+    const progress=targetWeightedProgress(target),preset=targetPreset(target),meta=window.GRADPATH_SCHOOLS_META||{},estimated=Boolean(preset&&(preset.estimated===true||(preset.estimated==null&&meta.estimated===true)));
+    const estimateInfo=estimated?`<div class="school-detail-source"><span class="school-estimate-badge">預估</span>${preset.source?`<a href="${esc(preset.source)}" target="_blank" rel="noopener noreferrer">查看招生資訊 ↗</a>`:''}</div>`:'';
+    const subjectRows=renderTargetSubjectProgress(target,new Set([...(target.subjects||[]),...state.chapters.filter(chapter=>(chapter.goalIds||[]).includes(target.id)).map(chapter=>chapter.subject)].map(subject=>`${target.id}::${subject}`)));
+    const horizon=keyOf(addDays(today,6)),recent=state.tasks.filter(task=>(task.goalIds||[]).includes(target.id)&&task.date>=todayKey()&&task.date<=horizon).sort((a,b)=>a.date.localeCompare(b.date));
+    const recentRows=recent.length?recent.map(task=>`<div class="school-task-item"><div class="school-task-date">${fmtDate(parseKey(task.date),{weekday:'short',month:'numeric',day:'numeric'})}</div>${taskRow(task)}</div>`).join(''):'<div class="school-detail-empty">未來 7 天沒有這所學校的排定任務。</div>';
+    const shared=state.chapters.filter(chapter=>(chapter.goalIds||[]).includes(target.id)&&(chapter.goalIds||[]).some(id=>id!==target.id));
+    const sharedRows=shared.length?shared.map(chapter=>{const names=chapter.goalIds.filter(id=>id!==target.id).map(id=>targetById(id)).filter(Boolean).map(targetLabel);return `<div class="shared-chapter-row"><div><b>${esc(chapter.subject)}・${esc(chapter.name)}</b><span>共用學校：${names.map(esc).join('、')}</span></div><span class="pill">${names.length+1} 校共用</span></div>`;}).join(''):'<div class="school-detail-empty">目前沒有與其他學校共用的章節。</div>';
+    host.innerHTML=`<div class="school-detail"><div class="school-detail-topline"><button class="back-link" data-action="return-to-targets">← 返回報考學校</button><span class="eyebrow">SCHOOL PROFILE / 01</span></div><header class="school-detail-hero"><div class="school-detail-title"><p class="eyebrow">${esc(target.department)}</p><h1>${esc(targetLabel(target))}</h1>${estimateInfo}</div><div class="school-detail-progress"><span>整體準備進度</span><b>${progress}<small>%</small></b><div class="progress" role="progressbar" aria-label="${esc(targetLabel(target))}整體進度" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div><small>依各考科配分加權</small></div><div class="school-detail-exam"><span>考試日期</span><b>${fullDate(examDate)}</b><small>${distance}</small></div></header>${estimated&&preset?.note?`<p class="school-detail-note">${esc(preset.note)}</p>`:''}<section class="school-detail-section"><div class="school-detail-section-head"><div><p class="eyebrow">SUBJECTS / PROGRESS</p><h2>各考科進度</h2></div><span class="muted small">勾選章節即可更新此校進度</span></div><div class="school-subjects">${subjectRows||'<div class="school-detail-empty">尚未設定考科。</div>'}</div></section><section class="school-detail-section"><div class="school-detail-section-head"><div><p class="eyebrow">NEXT 7 DAYS</p><h2>近期任務</h2></div><span class="muted small">只顯示與此校相關的任務</span></div><div class="school-recent-tasks">${recentRows}</div></section><section class="school-detail-section"><div class="school-detail-section-head"><div><p class="eyebrow">SHARED CHAPTERS</p><h2>共用章節</h2></div><span class="muted small">共用章節的完成狀態會同步推進</span></div><div class="school-shared-list">${sharedRows}</div></section><div class="school-detail-actions"><button class="button" data-action="add-scope" data-id="${esc(target.id)}">整理範圍＋</button><button class="button danger-outline" data-action="delete-target" data-id="${esc(target.id)}">移除這所學校</button><button class="button" data-action="return-to-targets">返回報考學校</button></div></div>`;
+  }
+  function renderTargetSubjectProgress(target,expanded=new Set()){
+    const chapters=state.chapters.filter(chapter=>(chapter.goalIds||[]).includes(target.id)),subjects=[...new Set([...(target.subjects||[]),...chapters.map(chapter=>chapter.subject)])];
+    return subjects.map(subject=>{
+      const progress=subjectReadProgress(target,subject),weight=target.subjectWeights?.[subject],key=`${target.id}::${subject}`,isOpen=expanded.has(key);
+      if(!progress.chapters.length)return `<details class="subject-progress" data-progress-key="${esc(key)}" ${isOpen?'open':''}><summary><span class="subject-progress-name">${esc(subject)}${weight!=null?`<small>${esc(weight)}%</small>`:''}</span><span class="subject-progress-empty">尚未加入章節</span></summary><div class="subject-chapter-empty">這個考科還沒有章節，請使用「整理範圍＋」加入。</div></details>`;
+      const segments=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Number(chapter.familiarity??3),tone=read?(familiarity>=4?'read-strong':'read-soft'):'unread';return `<span class="chapter-progress-segment ${tone}" title="${esc(chapter.name)}・${read?'已讀完':'未讀完'}"></span>`;}).join('');
+      const rows=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Math.max(1,Math.min(5,Number(chapter.familiarity)||3));return `<div class="subject-chapter-row"><span class="subject-chapter-title">${esc(chapter.name)}</span><label class="chapter-read-label"><input type="checkbox" data-manual-chapter="${esc(chapter.id)}" ${read?'checked':''}><span>已讀完</span></label><label class="chapter-familiarity-label"><span>熟悉度</span><select data-chapter-familiarity="${esc(chapter.id)}" aria-label="${esc(chapter.name)}熟悉度">${[1,2,3,4,5].map(rating=>`<option value="${rating}" ${rating===familiarity?'selected':''}>${rating}</option>`).join('')}</select></label></div>`;}).join('');
+      return `<details class="subject-progress" data-progress-key="${esc(key)}" ${isOpen?'open':''}><summary><span class="subject-progress-name">${esc(subject)}${weight!=null?`<small>${esc(weight)}%</small>`:''}</span><span class="subject-progress-count">${progress.read.length} / ${progress.chapters.length} 章・${progress.percent}%</span><span class="chapter-progress-bar" role="progressbar" aria-label="${esc(subject)}已讀章節進度" aria-valuenow="${progress.read.length}" aria-valuemin="0" aria-valuemax="${progress.chapters.length}">${segments}</span><span class="subject-progress-meta">熟悉 ${progress.familiar} 章</span></summary><div class="subject-chapter-list">${rows}</div></details>`;
     }).join('');
   }
   function renderPlan(){
@@ -344,19 +380,19 @@
     try{save();}catch(error){if(existing)Object.assign(existing,previous);else state.tasks=state.tasks.filter(t=>t.id!==task.id);showTaskError(form,'瀏覽器沒有成功保存資料。請確認此瀏覽器允許 GradPath 儲存資料後重試。');return;}
     closeDialog();render();toast(existing?'任務已更新':'新任務已加入計畫');
   }
-  function deleteTarget(id){const target=targetById(id);if(!target)return;if(!confirm(`確定移除「${targetLabel(target)}」？只屬於這所學校的章節與未完成任務會一併刪除，共用章節會保留。`))return;state.targets=state.targets.filter(t=>t.id!==id);cleanOrphanStudyData(`移除學校：${targetLabel(target)}`);save();render();toast('學校已移除');}
+  function deleteTarget(id){const target=targetById(id);if(!target)return;if(!confirm(`確定移除「${targetLabel(target)}」？只屬於這所學校的章節與未完成任務會一併刪除，共用章節會保留。`))return;const wasDetail=currentScreen==='school'&&currentSchoolId===id;state.targets=state.targets.filter(t=>t.id!==id);cleanOrphanStudyData(`移除學校：${targetLabel(target)}`);save();if(wasDetail){history.replaceState(null,'','#targets');applyLocationRoute(false);}else render();toast('學校已移除');}
   function toggleTask(id){const task=state.tasks.find(t=>t.id===id);if(!task)return;task.done=!task.done;task.completedAt=task.done?todayKey():null;save();render();toast(task.done?'已標記完成':'已取消完成狀態');}
   function rateTask(id,rating){const task=state.tasks.find(t=>t.id===id);if(!task)return;task.familiarity=Number(rating);const chapter=chapterById(task.chapterId);if(chapter)chapter.familiarity=Number(rating);save();renderOverview();renderTargets();renderCheckin();}
   function toggleManualChapter(chapterId,checked,rating){
     const chapter=chapterById(chapterId);if(!chapter)return;
     chapter.manualDone=Boolean(checked);chapter.doneAt=checked?todayKey():null;
     if(checked)chapter.familiarity=Math.max(1,Math.min(5,Number(rating)||3));
-    save();renderOverview();renderTargets();
+    save();renderOverview();renderTargets();renderSchoolDetail();
     toast(!checked&&chapterHasCompletedTask(chapter)?'任務仍標記完成，因此此章節仍計入已讀':'章節已讀狀態已更新');
   }
   function updateChapterFamiliarity(chapterId,rating){
     const chapter=chapterById(chapterId);if(!chapter)return;
-    chapter.familiarity=Math.max(1,Math.min(5,Number(rating)||3));save();renderOverview();renderTargets();
+    chapter.familiarity=Math.max(1,Math.min(5,Number(rating)||3));save();renderOverview();renderTargets();renderSchoolDetail();
   }
   function generatePlan(){
     if(!state.chapters.length){toast('請先新增學校並確認考試範圍');go('targets');return;}
@@ -432,6 +468,7 @@
     const nav=event.target.closest('[data-screen]');if(nav){event.preventDefault();go(nav.dataset.screen);return;}
     const action=event.target.closest('[data-action]');if(action){const a=action.dataset.action;switch(a){
       case'add-target':openTargetDialog();break;case'add-first-school':go('targets');openTargetDialog();break;case'add-scope':openTargetDialog(action.dataset.id);break;case'delete-target':deleteTarget(action.dataset.id);break;
+      case'open-school':goSchool(action.dataset.id);break;case'return-to-targets':go('targets');break;
       case'toggle-task':toggleTask(action.dataset.id);break;case'rate-task':rateTask(action.dataset.id,action.dataset.rating);break;
       case'generate-plan':generatePlan();break;case'add-task':openTaskDialog();break;case'edit-task':openTaskDialog(action.dataset.id);break;
       case'previous-week':if(state.planView==='month')state.monthOffset=(state.monthOffset||0)-1;else{state.weekOffset--;state.selectedDate=keyOf(dateForDay(0));}save();render();break;case'next-week':if(state.planView==='month')state.monthOffset=(state.monthOffset||0)+1;else{state.weekOffset++;state.selectedDate=keyOf(dateForDay(0));}save();render();break;case'this-week':state.weekOffset=0;state.selectedDate=todayKey();save();render();break;
@@ -457,8 +494,6 @@
   });
   document.addEventListener('submit',event=>{const form=event.target;if(form.id==='target-form'){event.preventDefault();submitTarget(form);}if(form.id==='task-form'){event.preventDefault();saveTask(form);}});
   $('#app-dialog').addEventListener('click',event=>{if(event.target===$('#app-dialog'))closeDialog();});
-  window.addEventListener('hashchange',()=>{const screen=location.hash.replace('#','');if(screens[screen])go(screen);});
-  const initial=location.hash.replace('#','');if(screens[initial])currentScreen=initial;
-  $$('[data-page]').forEach(s=>s.hidden=s.dataset.page!==currentScreen);$$('[data-screen]').forEach(b=>b.classList.toggle('active',b.dataset.screen===currentScreen));$('#breadcrumb-title').textContent=screens[currentScreen];
-  render();
+  window.addEventListener('hashchange',()=>applyLocationRoute());
+  applyLocationRoute(false);
 })();

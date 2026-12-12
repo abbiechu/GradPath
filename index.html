@@ -7,7 +7,7 @@
   <meta name="description" content="研途 GradPath：以清晰節奏準備研究所考試。">
   <title>研途 GradPath｜研究所考試進度規劃</title>
   <style>[hidden] { display: none !important; }</style>
-  <link rel="stylesheet" href="styles.css?v=20261212-subject-progress">
+  <link rel="stylesheet" href="styles.css?v=20261212-school-detail">
 </head>
 <body>
   <div class="refresh-progress" aria-hidden="true"></div>
@@ -48,7 +48,7 @@
 
     <main class="main-area">
       <header class="topbar">
-        <div class="breadcrumb"><span>GradPath</span><i>›</i><b id="breadcrumb-title">總覽</b></div>
+        <div class="breadcrumb"><span>GradPath</span><i>›</i><b id="breadcrumb-title">總覽</b><span id="school-breadcrumb" hidden><i>›</i><b id="school-breadcrumb-name"></b></span></div>
         <div class="top-actions"><span id="sync-status" class="sync-status" data-state="syncing" role="status">連線中</span><button class="icon-button notification-button" data-action="notifications" aria-label="站內提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-label">提醒</span><span id="notification-dot" class="notification-dot"></span></button><span class="top-user"><span id="top-avatar" class="avatar small">GP</span><span id="top-user-name">Google 帳戶</span></span><button id="sign-out-button" class="button compact" type="button">登出</button></div>
       </header>
       <div class="page-content" id="page-content">
@@ -78,6 +78,8 @@
           <div id="targets-page-list" class="target-cards"></div>
           <section class="panel callout-note"><b>共用章節的處理方式</b><p class="muted">系統會比對章節名稱並提出可能重複項目；只有經你確認的章節才會共用。相似但不同的內容會保留為不同章節。</p></section>
         </section>
+
+        <section class="screen" data-page="school" hidden><div id="school-detail-content"></div></section>
 
         <section class="screen" data-page="plan" hidden>
           <div class="page-heading"><div><p class="eyebrow">每週安排・每日行動</p><h1>讀書計畫</h1><p class="subheading">每日任務依可讀時間安排，休息日保留空白。</p></div><div class="heading-actions"><button class="button" data-screen="review">檢視調整建議</button><button class="button primary" data-action="generate-plan">重新產生計畫</button></div></div>
@@ -113,10 +115,10 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="app-dialog" class="app-dialog"><form method="dialog"><button class="dialog-close" aria-label="關閉">×</button></form><div id="dialog-content"></div></dialog>
-  <script src="data.js?v=20261212-subject-progress"></script>
-  <script src="planner.js?v=20261212-subject-progress"></script>
-  <script src="schools.js?v=20261212-subject-progress"></script>
-  <script src="target-utils.js?v=20261212-subject-progress"></script>
-  <script type="module" src="firebase.js?v=20261212-subject-progress"></script>
+  <script src="data.js?v=20261212-school-detail"></script>
+  <script src="planner.js?v=20261212-school-detail"></script>
+  <script src="schools.js?v=20261212-school-detail"></script>
+  <script src="target-utils.js?v=20261212-school-detail"></script>
+  <script type="module" src="firebase.js?v=20261212-school-detail"></script>
 </body>
 </html>
