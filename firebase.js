@@ -316,7 +316,7 @@ window.GradPathCloud = { queueWrite, flushNow };
 function loadApplication() {
   if (document.querySelector("script[data-gradpath-app]")) return;
   const script = document.createElement("script");
-  script.src = "app.js?v=20261212-common-chapters";
+  script.src = "app.js?v=20261212-subject-progress";
   script.dataset.gradpathApp = "true";
   script.onerror = () => setAuthMessage("GradPath 介面載入失敗，請重新整理頁面再試。資料不會因此被清除。");
   document.body.append(script);

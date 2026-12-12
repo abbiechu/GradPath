@@ -31,10 +31,15 @@
   const fmtDate=(d,opt={month:'long',day:'numeric'})=>new Intl.DateTimeFormat('zh-TW',opt).format(d);
   const fullDate=d=>`${d.getFullYear()} 年 ${d.getMonth()+1} 月 ${d.getDate()} 日`;
   const todayKey=()=>Store.dateKey(new Date());
-  const tasksOn=(date,filter='all')=>state.tasks.filter(t=>t.date===date&&(filter==='all'||t.goalIds.includes(filter)));
+  const tasksOn=(date,filter='all')=>state.tasks.filter(t=>t.date===date&&(filter==='all'||t.subject===filter));
   const chapterById=id=>state.chapters.find(c=>c.id===id);
   const targetById=id=>state.targets.find(t=>t.id===id);
   const targetLabel=target=>target?.school||target?.name||'未命名學校';
+  const chapterHasCompletedTask=chapter=>state.tasks.some(task=>task.chapterId===chapter.id&&task.done);
+  const chapterIsRead=chapter=>Boolean(chapter.manualDone||chapterHasCompletedTask(chapter));
+  const chaptersForTargetSubject=(target,subject)=>state.chapters.filter(chapter=>chapter.subject===subject&&(chapter.goalIds||[]).includes(target.id));
+  const subjectReadProgress=(target,subject)=>{const chapters=chaptersForTargetSubject(target,subject),read=chapters.filter(chapterIsRead),ratio=chapters.length?read.length/chapters.length:0;return {chapters,read,ratio,percent:Math.round(ratio*100),familiar:read.filter(chapter=>Number(chapter.familiarity||0)>=4).length};};
+  const targetWeightedProgress=target=>{const subjects=[...new Set(target.subjects||[])],weights=subjects.map(subject=>Number(target.subjectWeights?.[subject]||0)),weightTotal=weights.reduce((sum,weight)=>sum+weight,0);if(!subjects.length)return 0;return Math.round(100*subjects.reduce((sum,subject,index)=>sum+subjectReadProgress(target,subject).ratio*(weightTotal?weights[index]:1),0)/(weightTotal||subjects.length));};
   const subjectColor=subject=>subjectColors[Math.max(0,[...new Set(state.chapters.map(c=>c.subject))].indexOf(subject))%subjectColors.length];
   const save=()=>Store.storage.save(state);
   function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2400);}
@@ -105,7 +110,7 @@
     const todayTasks=tasksOn(todayKey());$('#today-summary').textContent=`${fmtDate(today,{month:'long',day:'numeric'})}・${todayTasks.length} 項任務`;
     $('#today-task-list').innerHTML=todayTasks.length?todayTasks.map(taskRow).join(''):'<div class="empty-state"><b>今天沒有排定任務</b>可以在讀書計畫新增任務，或享受休息日。</div>';
     $('#week-strip').innerHTML=weekDates.map((key,i)=>{const d=parseKey(key),items=tasksOn(key),isToday=key===todayKey();return `<button class="week-day ${isToday?'today':''}" data-date="${key}" aria-label="${weekdays[i]} ${fmtDate(d)}，${items.length} 項任務"><div class="week-day-name">${weekdayShort[i]}${isToday?'・今天':''}</div><div class="week-day-date">${d.getDate()}</div><div class="week-day-count">${items.length?`${items.length} 項`:state.availability[i]?'空白':'休息'}</div></button>`;}).join('');
-    $('#goal-list').innerHTML=state.targets.length?state.targets.map((t,i)=>{const chapters=state.chapters.filter(c=>c.goalIds.includes(t.id));const ids=new Set(weekTasks.filter(x=>x.done&&x.goalIds.includes(t.id)).map(x=>x.chapterId));const progress=chapters.length?Math.round(ids.size/chapters.length*100):0;return `<div class="goal-row"><span class="target-dot ${i%2?'teal':''}"></span><div><div class="goal-name">${esc(targetLabel(t))}</div><div class="goal-sub">${esc(t.department)}・${chapters.length} 個章節</div></div><div class="goal-progress">${progress}%<span>本週已推進</span></div></div>`;}).join(''):'<div class="muted small">新增學校後，這裡會顯示準備進度。</div>';
+    $('#goal-list').innerHTML=state.targets.length?state.targets.map((t,i)=>{const chapters=state.chapters.filter(c=>(c.goalIds||[]).includes(t.id)),progress=targetWeightedProgress(t);return `<div class="goal-row"><span class="target-dot ${i%2?'teal':''}"></span><div><div class="goal-name">${esc(targetLabel(t))}</div><div class="goal-sub">${esc(t.department)}・${chapters.length} 個章節</div></div><div class="goal-progress">${progress}%<span>整體進度</span><div class="progress goal-progress-bar"><span style="width:${progress}%"></span></div></div></div>`;}).join(''):'<div class="muted small">新增學校後，這裡會顯示準備進度。</div>';
     const weak=[...state.chapters].filter(c=>c.familiarity<3).sort((a,b)=>a.familiarity-b.familiarity)[0];
     $('#focus-title').textContent=weak?`${weak.subject}・${weak.name}`:'先建立你的讀書計畫';
     $('#focus-copy').textContent=weak?`熟悉度 ${weak.familiarity} / 5。這個共用章節會列為近期優先複習，完成一次即可推進所有關聯目標。`:'新增考試目標及考試範圍，開始建立你的專屬進度。';
@@ -119,25 +124,36 @@
   function renderTargets(){
     const host=$('#targets-page-list');
     if(!state.targets.length){host.innerHTML='<div class="panel empty-state"><b>還沒有報考學校</b><p>從清單選擇學校，或自行輸入；之後可修改考試日期、考科與配分。</p><p><button class="button primary" data-action="add-first-school">＋ 新增第一所學校</button></p></div>';return;}
-    host.innerHTML=state.targets.map((t,index)=>{const chapters=state.chapters.filter(c=>c.goalIds.includes(t.id));const subjects=[...new Set([...t.subjects,...chapters.map(c=>c.subject)])];const date=parseKey(t.examDate),days=Math.max(0,Math.ceil((date-new Date(new Date().setHours(0,0,0,0)))/86400000));return `<article class="target-card"><div class="target-card-head"><div><h2><span class="target-dot ${index%2?'teal':''}"></span>${esc(targetLabel(t))}</h2><p>${esc(t.department)}</p></div><button class="text-button" data-action="delete-target" data-id="${esc(t.id)}" aria-label="刪除 ${esc(targetLabel(t))}">移除</button></div><div class="target-meta"><span>考試日期<b>${fullDate(date)}</b></span><span>距離考試<b>${days} 天</b></span></div><div class="subject-block"><div class="subject-block-head"><b>考科・配分與範圍</b><button class="link-button" data-action="add-scope" data-id="${esc(t.id)}">整理範圍＋</button></div><div class="subject-chip-row">${subjects.length?subjects.map(s=>`<span class="subject-chip">${esc(s)}${t.subjectWeights?.[s]!=null?`・${esc(t.subjectWeights[s])}%`:''}</span>`).join(''):'<span class="muted small">尚未設定考科</span>'}</div><p class="muted small">配分合計 ${subjects.reduce((sum,s)=>sum+Number(t.subjectWeights?.[s]||0),0)}%・已確認章節 ${chapters.length} 個；共用章節完成狀態會同步計入此目標</p></div></article>`;}).join('');
+    const expanded=new Set($$('.subject-progress[open]').map(detail=>detail.dataset.progressKey));
+    host.innerHTML=state.targets.map((t,index)=>{
+      const chapters=state.chapters.filter(chapter=>(chapter.goalIds||[]).includes(t.id)),subjects=[...new Set([...(t.subjects||[]),...chapters.map(chapter=>chapter.subject)])],date=parseKey(t.examDate),days=Math.max(0,Math.ceil((date-new Date(new Date().setHours(0,0,0,0)))/86400000));
+      const subjectRows=subjects.map(subject=>{
+        const progress=subjectReadProgress(t,subject),weight=t.subjectWeights?.[subject],key=`${t.id}::${subject}`,isOpen=expanded.has(key);
+        if(!progress.chapters.length)return `<details class="subject-progress" data-progress-key="${esc(key)}" ${isOpen?'open':''}><summary><span class="subject-progress-name">${esc(subject)}${weight!=null?`<small>${esc(weight)}%</small>`:''}</span><span class="subject-progress-empty">尚未加入章節</span></summary><div class="subject-chapter-empty">這個考科還沒有章節，請使用「整理範圍＋」加入。</div></details>`;
+        const segments=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Number(chapter.familiarity??3),tone=read?(familiarity>=4?'read-strong':'read-soft'):'unread';return `<span class="chapter-progress-segment ${tone}" title="${esc(chapter.name)}・${read?'已讀完':'未讀完'}"></span>`;}).join('');
+        const rows=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Math.max(1,Math.min(5,Number(chapter.familiarity)||3));return `<div class="subject-chapter-row"><span class="subject-chapter-title">${esc(chapter.name)}</span><label class="chapter-read-label"><input type="checkbox" data-manual-chapter="${esc(chapter.id)}" ${read?'checked':''}><span>已讀完</span></label><label class="chapter-familiarity-label"><span>熟悉度</span><select data-chapter-familiarity="${esc(chapter.id)}" aria-label="${esc(chapter.name)}熟悉度">${[1,2,3,4,5].map(rating=>`<option value="${rating}" ${rating===familiarity?'selected':''}>${rating}</option>`).join('')}</select></label></div>`;}).join('');
+        return `<details class="subject-progress" data-progress-key="${esc(key)}" ${isOpen?'open':''}><summary><span class="subject-progress-name">${esc(subject)}${weight!=null?`<small>${esc(weight)}%</small>`:''}</span><span class="subject-progress-count">${progress.read.length} / ${progress.chapters.length} 章・${progress.percent}%</span><span class="chapter-progress-bar" role="progressbar" aria-label="${esc(subject)}已讀章節進度" aria-valuenow="${progress.read.length}" aria-valuemin="0" aria-valuemax="${progress.chapters.length}">${segments}</span><span class="subject-progress-meta">熟悉 ${progress.familiar} 章</span></summary><div class="subject-chapter-list">${rows}</div></details>`;
+      }).join('');
+      return `<article class="target-card"><div class="target-card-head"><div><h2><span class="target-dot ${index%2?'teal':''}"></span>${esc(targetLabel(t))}</h2><p>${esc(t.department)}</p></div><button class="text-button" data-action="delete-target" data-id="${esc(t.id)}" aria-label="刪除 ${esc(targetLabel(t))}">移除</button></div><div class="target-meta"><span>考試日期<b>${fullDate(date)}</b></span><span>距離考試<b>${days} 天</b></span></div><div class="subject-block"><div class="subject-block-head"><b>考科進度與配分</b><button class="link-button" data-action="add-scope" data-id="${esc(t.id)}">整理範圍＋</button></div><div class="subject-progress-list">${subjectRows||'<span class="muted small">尚未設定考科</span>'}</div><p class="muted small">配分合計 ${subjects.reduce((sum,subject)=>sum+Number(t.subjectWeights?.[subject]||0),0)}%・已讀完定義：手動標記或完成至少一項任務</p></div></article>`;
+    }).join('');
   }
   function renderPlan(){
     const start=dateForDay(0),end=dateForDay(6),view=state.planView||'week',month=new Date(new Date().getFullYear(),new Date().getMonth()+(state.monthOffset||0),1);
     $('#plan-range').textContent=view==='month'?`${month.getFullYear()} 年 ${month.getMonth()+1} 月`:`${start.getMonth()+1} 月 ${start.getDate()} 日 - ${end.getMonth()+1} 月 ${end.getDate()} 日`;
     $('[data-action="previous-week"]').setAttribute('aria-label',view==='month'?'上個月':'前一週');
     $('[data-action="next-week"]').setAttribute('aria-label',view==='month'?'下個月':'下一週');
-    const filter=$('#goal-filter');if(filter){const selected=filter.value||'all';filter.innerHTML='<option value="all">所有學校</option>'+state.targets.map(t=>`<option value="${esc(t.id)}">${esc(targetLabel(t))}</option>`).join('');if([...filter.options].some(o=>o.value===selected))filter.value=selected;}
-    const goalFilter=filter?.value||'all';$$('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===view));
+    const filter=$('#goal-filter'),examSubjects=[...new Set(state.targets.flatMap(target=>target.subjects||[]))];if(filter){const selected=filter.value||'all';filter.innerHTML='<option value="all">所有考科</option>'+examSubjects.map(subject=>`<option value="${esc(subject)}">${esc(subject)}</option>`).join('');if([...filter.options].some(o=>o.value===selected))filter.value=selected;}
+    const subjectFilter=filter?.value||'all';$$('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===view));
     const host=$('#plan-calendar');
     if(view==='day'){
-      const key=state.selectedDate||todayKey(),items=tasksOn(key,goalFilter);host.innerHTML=`<section class="day-view"><p class="eyebrow">${weekdays[dayIndex(key)]}・${fullDate(parseKey(key))}</p><h2>當日任務</h2>${items.length?items.map(taskRow).join(''):`<div class="empty-state"><b>${state.availability[dayIndex(key)]?'目前沒有任務':'這是你的休息日'}</b>${state.availability[dayIndex(key)]?'可新增任務或保留彈性時間。':'先好好休息，再繼續下一步。'}</div>`}</section>`;
+      const key=state.selectedDate||todayKey(),items=tasksOn(key,subjectFilter);host.innerHTML=`<section class="day-view"><p class="eyebrow">${weekdays[dayIndex(key)]}・${fullDate(parseKey(key))}</p><h2>當日任務</h2>${items.length?items.map(taskRow).join(''):`<div class="empty-state"><b>${state.availability[dayIndex(key)]?'目前沒有任務':'這是你的休息日'}</b>${state.availability[dayIndex(key)]?'可新增任務或保留彈性時間。':'先好好休息，再繼續下一步。'}</div>`}</section>`;
     }else if(view==='month'){
       const gridStart=weekStart(month),monthDates=Array.from({length:42},(_,i)=>addDays(gridStart,i));
-      host.innerHTML=`<div class="calendar-month">${monthDates.map(d=>{const key=keyOf(d),items=tasksOn(key,goalFilter),inside=d.getMonth()===month.getMonth()&&d.getFullYear()===month.getFullYear();return `<button class="month-cell ${inside?'':'outside'} ${key===todayKey()?'today':''}" data-date="${key}" data-action="select-date">${d.getDate()}${items.length?`<span class="month-count">${items.length} 項任務</span>`:''}</button>`;}).join('')}</div>`;
+      host.innerHTML=`<div class="calendar-month">${monthDates.map(d=>{const key=keyOf(d),items=tasksOn(key,subjectFilter),inside=d.getMonth()===month.getMonth()&&d.getFullYear()===month.getFullYear();return `<button class="month-cell ${inside?'':'outside'} ${key===todayKey()?'today':''}" data-date="${key}" data-action="select-date">${d.getDate()}${items.length?`<span class="month-count">${items.length} 項任務</span>`:''}</button>`;}).join('')}</div>`;
     }else{
-      host.innerHTML=`<div class="calendar-grid">${Array.from({length:7},(_,i)=>{const d=dateForDay(i),key=keyOf(d),items=tasksOn(key,goalFilter),today=key===todayKey();return `<section class="calendar-day"><button class="calendar-day-head ${today?'today':''}" data-date="${key}" data-action="select-date"><b>${weekdays[i]}</b><span>${d.getMonth()+1}/${d.getDate()}${today?'・今天':''}</span></button><div class="calendar-items">${items.length?items.map(t=>`<button class="calendar-task ${subjectColor(t.subject)}" data-action="edit-task" data-id="${esc(t.id)}"><b>${esc(t.subject)}</b>${esc(t.title)}<span>${t.minutes} 分鐘${t.done?'・已完成':''}${t.goalIds.length>1?'・共用':''}</span></button>`).join(''):state.availability[i]===0?'<div class="calendar-rest">休息日<br>留給自己一點空白</div>':'<div class="calendar-rest">尚未安排</div>'}</div></section>`;}).join('')}</div>`;
+      host.innerHTML=`<div class="calendar-grid">${Array.from({length:7},(_,i)=>{const d=dateForDay(i),key=keyOf(d),items=tasksOn(key,subjectFilter),today=key===todayKey();return `<section class="calendar-day"><button class="calendar-day-head ${today?'today':''}" data-date="${key}" data-action="select-date"><b>${weekdays[i]}</b><span>${d.getMonth()+1}/${d.getDate()}${today?'・今天':''}</span></button><div class="calendar-items">${items.length?items.map(t=>`<button class="calendar-task ${subjectColor(t.subject)}" data-action="edit-task" data-id="${esc(t.id)}"><b>${esc(t.subject)}</b>${esc(t.title)}<span>${t.minutes} 分鐘${t.done?'・已完成':''}${t.goalIds.length>1?'・共用':''}</span></button>`).join(''):state.availability[i]===0?'<div class="calendar-rest">休息日<br>留給自己一點空白</div>':'<div class="calendar-rest">尚未安排</div>'}</div></section>`;}).join('')}</div>`;
     }
-    const weekTasks=state.tasks.filter(t=>Array.from({length:7},(_,i)=>keyOf(dateForDay(i))).includes(t.date)&&(goalFilter==='all'||t.goalIds.includes(goalFilter)));
+    const weekTasks=state.tasks.filter(t=>Array.from({length:7},(_,i)=>keyOf(dateForDay(i))).includes(t.date)&&(subjectFilter==='all'||t.subject===subjectFilter));
     const mins=weekTasks.reduce((s,t)=>s+t.minutes,0);$('#plan-summary').innerHTML=`<span>本週計畫 <b>${(mins/60).toFixed(mins%60?1:0)} 小時</b>・<b>${weekTasks.length} 項任務</b></span><span>已完成 <b>${weekTasks.filter(t=>t.done).length} 項</b>・計畫版本 <b>${state.planVersion}</b></span>`;
   }
   function renderCheckin(){
@@ -287,10 +303,12 @@
     if(existingChapter&&!subjectMap.has(existingChapter.subject))subjectMap.set(existingChapter.subject,new Set(existingChapter.goalIds||[]));
     if(!subjectMap.size){toast('請先為報考學校設定考科');return;}
     const selectedSubject=existingChapter?.subject||subjectMap.keys().next().value||'';
-    const subjectOptions=[...subjectMap].map(([subject,goalIds])=>{const schools=[...goalIds].map(id=>targetById(id)).filter(Boolean).map(target=>[targetLabel(target),target.department].filter(Boolean).join(' '));return `<option value="${esc(subject)}" ${subject===selectedSubject?'selected':''}>${esc(subject)}（${esc(schools.length?schools.join('、'):'既有任務')}）</option>`;}).join('');
-    const date=existing?.date||state.selectedDate||todayKey();
-    showDialog(`<h2 class="dialog-title">${existing?'編輯任務':'新增讀書任務'}</h2><p class="dialog-description">任務時數不得超過該日可讀時間；已完成任務的回報紀錄會保留。</p><form id="task-form" data-kind="task" data-id="${esc(taskId||'')}"><div class="form-grid"><div class="form-field full"><label for="task-subject">考科</label><select id="task-subject" name="subject" required>${subjectOptions}</select></div><div class="form-field full"><label for="task-chapter">章節</label><select id="task-chapter" name="chapterId" required></select></div><div class="form-field full"><label for="task-title">任務內容</label><input id="task-title" name="title" required value="${esc(existing?.title||'') }" placeholder="例如：觀念複習與 15 題練習"></div><div class="form-field"><label for="task-date">日期</label><input id="task-date" name="date" type="date" required value="${date}"></div><div class="form-field"><label for="task-minutes">預估時數（分鐘）</label><input id="task-minutes" name="minutes" type="number" min="15" max="720" step="15" required value="${existing?.minutes||60}"></div><div class="form-field full"><label for="task-description">任務說明（選填）</label><textarea id="task-description" name="description">${esc(existing?.description||'')}</textarea></div></div><p id="task-feedback" class="task-feedback" role="alert" hidden></p><div class="dialog-actions"><button class="button primary" type="submit">${existing?'儲存變更':'儲存任務'}</button></div></form>`);
+    const subjectOptions=[...subjectMap.keys()].map(subject=>`<option value="${esc(subject)}" ${subject===selectedSubject?'selected':''}>${esc(subject)}</option>`).join('');
+    const today=todayKey(),date=existing?.date||(state.selectedDate>=today?state.selectedDate:today),dateMin=existing?.date<today?existing.date:today;
+    showDialog(`<h2 class="dialog-title">${existing?'編輯任務':'新增讀書任務'}</h2><p class="dialog-description">任務時數不得超過該日可讀時間；已完成任務的回報紀錄會保留。</p><form id="task-form" data-kind="task" data-id="${esc(taskId||'')}"><div class="form-grid"><div class="form-field full"><label for="task-subject">考科</label><select id="task-subject" name="subject" required>${subjectOptions}</select></div><div class="form-field full"><label for="task-chapter">章節</label><select id="task-chapter" name="chapterId" required></select></div><div class="form-field full"><label for="task-title">任務內容</label><input id="task-title" name="title" required value="${esc(existing?.title||'') }" placeholder="例如：觀念複習與 15 題練習"></div><div class="form-field"><label for="task-date">日期</label><input id="task-date" name="date" type="date" min="${dateMin}" required value="${date}"></div><div class="form-field"><label for="task-minutes">預估時數（分鐘）</label><input id="task-minutes" name="minutes" type="number" min="15" max="720" step="15" required value="${existing?.minutes||60}"></div><div class="form-field full"><label for="task-description">任務說明（選填）</label><textarea id="task-description" name="description">${esc(existing?.description||'')}</textarea></div></div><p id="task-feedback" class="task-feedback" role="alert" hidden></p><div class="dialog-actions"><button class="button primary" type="submit">${existing?'儲存變更':'儲存任務'}</button></div></form>`);
     const form=$('#task-form'),feedback=$('#task-feedback');renderTaskChapterOptions(form,existingChapter?.id);
+    const dateField=$('#task-date');dateField.addEventListener('change',()=>{if(dateField.value&&dateField.value<todayKey()&&(!existing||dateField.value!==existing.date))toast('不能把任務排在過去的日期');});
+    form.addEventListener('invalid',event=>{if(event.target===dateField&&dateField.value&&dateField.value<todayKey()&&(!existing||dateField.value!==existing.date))toast('不能把任務排在過去的日期');},true);
     form.addEventListener('input',()=>{feedback.hidden=true;feedback.textContent='';});form.addEventListener('change',()=>{feedback.hidden=true;feedback.textContent='';});
   }
   function renderTaskChapterOptions(form,preferredId=''){
@@ -314,6 +332,7 @@
   function saveTask(form){
     const fd=new FormData(form),subject=String(fd.get('subject')||''),chapterChoice=String(fd.get('chapterId')||''),isComprehensive=chapterChoice==='__comprehensive__',chapter=chapterById(chapterChoice),date=String(fd.get('date')),minutes=Number(fd.get('minutes')),id=form.dataset.id;
     const existing=state.tasks.find(t=>t.id===id),scheduleChanged=!existing||date!==existing.date||minutes!==existing.minutes;
+    if(date<todayKey()&&(!existing||date!==existing.date)){showTaskError(form,'不能把任務排在過去的日期');return;}
     const subjectTargets=state.targets.filter(target=>(target.subjects||[]).includes(subject));
     if(!subject){showTaskError(form,'請先選擇考科。');return;}
     if(isComprehensive&&!subjectTargets.length){showTaskError(form,'這個考科目前沒有報考學校。');return;}
@@ -327,14 +346,33 @@
   }
   function deleteTarget(id){const target=targetById(id);if(!target)return;if(!confirm(`確定移除「${targetLabel(target)}」？只屬於這所學校的章節與未完成任務會一併刪除，共用章節會保留。`))return;state.targets=state.targets.filter(t=>t.id!==id);cleanOrphanStudyData(`移除學校：${targetLabel(target)}`);save();render();toast('學校已移除');}
   function toggleTask(id){const task=state.tasks.find(t=>t.id===id);if(!task)return;task.done=!task.done;task.completedAt=task.done?todayKey():null;save();render();toast(task.done?'已標記完成':'已取消完成狀態');}
-  function rateTask(id,rating){const task=state.tasks.find(t=>t.id===id);if(!task)return;task.familiarity=Number(rating);const chapter=chapterById(task.chapterId);if(chapter)chapter.familiarity=Number(rating);save();renderCheckin();}
+  function rateTask(id,rating){const task=state.tasks.find(t=>t.id===id);if(!task)return;task.familiarity=Number(rating);const chapter=chapterById(task.chapterId);if(chapter)chapter.familiarity=Number(rating);save();renderOverview();renderTargets();renderCheckin();}
+  function toggleManualChapter(chapterId,checked,rating){
+    const chapter=chapterById(chapterId);if(!chapter)return;
+    chapter.manualDone=Boolean(checked);chapter.doneAt=checked?todayKey():null;
+    if(checked)chapter.familiarity=Math.max(1,Math.min(5,Number(rating)||3));
+    save();renderOverview();renderTargets();
+    toast(!checked&&chapterHasCompletedTask(chapter)?'任務仍標記完成，因此此章節仍計入已讀':'章節已讀狀態已更新');
+  }
+  function updateChapterFamiliarity(chapterId,rating){
+    const chapter=chapterById(chapterId);if(!chapter)return;
+    chapter.familiarity=Math.max(1,Math.min(5,Number(rating)||3));save();renderOverview();renderTargets();
+  }
   function generatePlan(){
     if(!state.chapters.length){toast('請先新增學校並確認考試範圍');go('targets');return;}
     const start=parseKey(todayKey()),end=addDays(start,13),startKey=keyOf(start),endKey=keyOf(end);
     const replaceable=state.tasks.filter(t=>t.kind==='generated'&&!t.done&&t.date>=startKey&&t.date<=endKey);
     const retained=state.tasks.filter(t=>!replaceable.includes(t));
     const result=Planner.generateTasks({chapters:state.chapters,targets:state.targets,availability:state.availability,tasks:retained,startDate:startKey,today:todayKey(),days:14,minutes:60});
-    if(result.tasks.length){state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:state.tasks.map(t=>({...t,goalIds:[...t.goalIds]}))});state.tasks=[...retained,...result.tasks];state.planVersion++;save();render();toast(`已重新安排 ${result.tasks.length} 項任務${result.skipped?`，${result.skipped} 個章節尚無可用時段`:''}`);}else toast(`目前兩週內沒有可新增的時段${result.skipped?`，${result.skipped} 個章節待安排`:''}。請調高可讀時數，或檢查現有任務。`);
+    if(result.tasks.length){state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:state.tasks.map(t=>({...t,goalIds:[...t.goalIds]}))});state.tasks=[...retained,...result.tasks];state.planVersion++;save();render();toast(`已重新安排 ${result.tasks.length} 項任務${result.skipped?`，${result.skipped} 個章節尚無可用時段`:''}`);return;}
+    const readGenerated=replaceable.filter(task=>{const chapter=chapterById(task.chapterId);return chapter&&chapterIsRead(chapter);});
+    if(readGenerated.length){
+      const snapshot=state.tasks.map(task=>({...task,goalIds:[...(task.goalIds||[])]})),dropIds=new Set();let changed=false;
+      readGenerated.forEach(task=>{const chapter=chapterById(task.chapterId),familiarity=Number(chapter.familiarity??3);if(familiarity>=1&&familiarity<=2){const description=`章節「${chapter.name}」已讀完，熟悉度 ${familiarity} 分；安排複習並檢查仍不熟悉的部分。`;if(task.title!=='複習'||task.description!==description)changed=true;task.title='複習';task.description=description;}else{dropIds.add(task.id);changed=true;}});
+      if(changed){state.history.push({version:state.planVersion,createdAt:new Date().toISOString(),tasks:snapshot});state.tasks=state.tasks.filter(task=>!dropIds.has(task.id));state.planVersion++;save();render();toast('已更新計畫：已讀章節改為複習或不再排入首輪');return;}
+    }
+    const needsSchedule=state.chapters.some(chapter=>!chapterIsRead(chapter)||(Number(chapter.familiarity??3)>=1&&Number(chapter.familiarity??3)<=2));
+    toast(!needsSchedule?'已讀完章節目前沒有需要安排的任務。':`目前兩週內沒有可新增的時段${result.skipped?`，${result.skipped} 個章節待安排`:''}。請調高可讀時數，或檢查現有任務。`);
   }
   function refreshReview(){
     const signature=list=>JSON.stringify(list.map(s=>[s.type,s.taskId||'',s.chapterId||'',s.from||'',s.to||'',Number(s.minutes||0),s.title||'']));
@@ -413,6 +451,8 @@
     if(event.target.matches('[data-chapter-subject]')){const index=Number(event.target.dataset.chapterSubject);if(parsedChapters[index])parsedChapters[index].subject=event.target.value;renderParsedPreview();}
     if(event.target.id==='target-subjects'){const subjects=[...new Set(parseSubjectLines(event.target.value).map(x=>x.name))];parsedChapters.forEach(chapter=>{if(!subjects.includes(chapter.subject))chapter.subject=subjects.find(subject=>chapter.name.toLocaleLowerCase().includes(subject.toLocaleLowerCase()))||subjects[0]||'未分類';});renderParsedPreview();}
     if(event.target.id==='task-subject'){renderTaskChapterOptions(event.target.form);}
+    if(event.target.matches('[data-manual-chapter]')){const row=event.target.closest('.subject-chapter-row'),rating=Number(row?.querySelector('[data-chapter-familiarity]')?.value||3);toggleManualChapter(event.target.dataset.manualChapter,event.target.checked,rating);}
+    if(event.target.matches('[data-chapter-familiarity]'))updateChapterFamiliarity(event.target.dataset.chapterFamiliarity,event.target.value);
     if(event.target.id==='goal-filter')renderPlan();
   });
   document.addEventListener('submit',event=>{const form=event.target;if(form.id==='target-form'){event.preventDefault();submitTarget(form);}if(form.id==='task-form'){event.preventDefault();saveTask(form);}});

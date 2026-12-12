@@ -35,14 +35,22 @@
       if(offset>=0&&offset<days)loads[offset]+=Number(t.minutes||0);
       planned.add(`${t.chapterId}:${t.date}`);
     });
-    const ordered=[...chapters].sort((a,b)=>chapterScore(b,targets,today)-chapterScore(a,targets,today)||a.priority-b.priority);
+    const completedChapterIds=new Set(tasks.filter(task=>task.done).map(task=>task.chapterId));
+    const reviewChapterIds=new Set();
+    const ordered=chapters.filter(chapter=>{
+      const read=Boolean(chapter.manualDone)||completedChapterIds.has(chapter.id);
+      const familiarity=Number(chapter.familiarity??3),needsReview=read&&familiarity>=1&&familiarity<=2;
+      if(needsReview)reviewChapterIds.add(chapter.id);
+      return !read||needsReview;
+    }).sort((a,b)=>chapterScore(b,targets,today)-chapterScore(a,targets,today)||a.priority-b.priority);
     const generated=[];let skipped=0;
     for(const chapter of ordered){
       let placed=false;
       for(let offset=0;offset<days;offset++){
         const date=dateKey(addDays(start,offset)),weekday=weekdayIndex(date);
         if(Number(availability[weekday]||0)===0||planned.has(`${chapter.id}:${date}`)||loads[offset]+minutes>Number(availability[weekday]||0)*60)continue;
-        generated.push({id:`generated-${Date.now()}-${generated.length}`,chapterId:chapter.id,subject:chapter.subject,title:'觀念複習與練習',description:`依考試範圍複習「${chapter.name}」，完成練習並整理錯題。`,date,minutes,goalIds:[...chapter.goalIds],done:false,familiarity:chapter.familiarity??null,completedAt:null,kind:'generated'});
+        const review=reviewChapterIds.has(chapter.id);
+        generated.push({id:`generated-${Date.now()}-${generated.length}`,chapterId:chapter.id,subject:chapter.subject,title:review?'複習':'觀念複習與練習',description:review?`章節「${chapter.name}」已讀完，熟悉度 ${chapter.familiarity} 分；安排複習並檢查仍不熟悉的部分。`:`依考試範圍複習「${chapter.name}」，完成練習並整理錯題。`,date,minutes,goalIds:[...chapter.goalIds],done:false,familiarity:chapter.familiarity??null,completedAt:null,kind:'generated'});
         loads[offset]+=minutes;planned.add(`${chapter.id}:${date}`);placed=true;break;
       }
       if(!placed)skipped++;

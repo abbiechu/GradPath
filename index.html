@@ -7,7 +7,7 @@
   <meta name="description" content="研途 GradPath：以清晰節奏準備研究所考試。">
   <title>研途 GradPath｜研究所考試進度規劃</title>
   <style>[hidden] { display: none !important; }</style>
-  <link rel="stylesheet" href="styles.css?v=20261212-common-chapters">
+  <link rel="stylesheet" href="styles.css?v=20261212-subject-progress">
 </head>
 <body>
   <div class="refresh-progress" aria-hidden="true"></div>
@@ -82,7 +82,7 @@
         <section class="screen" data-page="plan" hidden>
           <div class="page-heading"><div><p class="eyebrow">每週安排・每日行動</p><h1>讀書計畫</h1><p class="subheading">每日任務依可讀時間安排，休息日保留空白。</p></div><div class="heading-actions"><button class="button" data-screen="review">檢視調整建議</button><button class="button primary" data-action="generate-plan">重新產生計畫</button></div></div>
           <div id="plan-no-targets" data-no-targets hidden></div>
-          <div class="plan-toolbar"><div class="date-switch"><button class="icon-button" data-action="previous-week" aria-label="前一週">‹</button><b id="plan-range"></b><button class="icon-button" data-action="next-week" aria-label="下一週">›</button><button class="button compact" data-action="this-week">本週</button></div><div class="toolbar-actions"><select id="goal-filter" aria-label="依學校篩選"><option value="all">所有學校</option></select><div class="segmented" role="group" aria-label="計畫檢視方式"><button data-view="month">月</button><button data-view="week" class="selected">週</button><button data-view="day">日</button></div><button class="button compact" data-action="plan-history">版本紀錄</button><button class="button compact" data-action="add-task">＋ 新增任務</button></div></div>
+          <div class="plan-toolbar"><div class="date-switch"><button class="icon-button" data-action="previous-week" aria-label="前一週">‹</button><b id="plan-range"></b><button class="icon-button" data-action="next-week" aria-label="下一週">›</button><button class="button compact" data-action="this-week">本週</button></div><div class="toolbar-actions"><select id="goal-filter" aria-label="依考科篩選"><option value="all">所有考科</option></select><div class="segmented" role="group" aria-label="計畫檢視方式"><button data-view="month">月</button><button data-view="week" class="selected">週</button><button data-view="day">日</button></div><button class="button compact" data-action="plan-history">版本紀錄</button><button class="button compact" data-action="add-task">＋ 新增任務</button></div></div>
           <div id="plan-calendar" class="plan-calendar"></div>
           <div id="plan-summary" class="plan-summary"></div>
         </section>
@@ -113,10 +113,10 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="app-dialog" class="app-dialog"><form method="dialog"><button class="dialog-close" aria-label="關閉">×</button></form><div id="dialog-content"></div></dialog>
-  <script src="data.js?v=20261212-common-chapters"></script>
-  <script src="planner.js?v=20261212-common-chapters"></script>
-  <script src="schools.js?v=20261212-common-chapters"></script>
-  <script src="target-utils.js?v=20261212-common-chapters"></script>
-  <script type="module" src="firebase.js?v=20261212-common-chapters"></script>
+  <script src="data.js?v=20261212-subject-progress"></script>
+  <script src="planner.js?v=20261212-subject-progress"></script>
+  <script src="schools.js?v=20261212-subject-progress"></script>
+  <script src="target-utils.js?v=20261212-subject-progress"></script>
+  <script type="module" src="firebase.js?v=20261212-subject-progress"></script>
 </body>
 </html>
