@@ -138,10 +138,16 @@
   function renderTargets(){
     const host=$('#targets-page-list');
     if(!state.targets.length){host.innerHTML='<div class="panel empty-state"><b>還沒有報考學校</b><p>從清單選擇學校，或自行輸入；之後可修改考試日期、考科與配分。</p><p><button class="button primary" data-action="add-first-school">＋ 新增第一所學校</button></p></div>';return;}
-    const expanded=new Set($$('.subject-progress[open]').map(detail=>detail.dataset.progressKey));
     host.innerHTML=state.targets.map((t,index)=>{
-      const chapters=state.chapters.filter(chapter=>(chapter.goalIds||[]).includes(t.id)),subjects=[...new Set([...(t.subjects||[]),...chapters.map(chapter=>chapter.subject)])],date=parseKey(t.examDate),days=Math.max(0,Math.ceil((date-new Date(new Date().setHours(0,0,0,0)))/86400000)),subjectRows=renderTargetSubjectProgress(t,expanded);
-      return `<article class="target-card"><div class="target-card-head"><div><h2><button class="target-title-button" data-action="open-school" data-id="${esc(t.id)}"><span class="target-dot ${index%2?'teal':''}"></span>${esc(targetLabel(t))}</button></h2><p>${esc(t.department)}</p></div><button class="text-button" data-action="delete-target" data-id="${esc(t.id)}" aria-label="刪除 ${esc(targetLabel(t))}">移除</button></div><div class="target-meta"><span>考試日期<b>${fullDate(date)}</b></span><span>距離考試<b>${days} 天</b></span></div><div class="subject-block"><div class="subject-block-head"><b>考科進度與配分</b><button class="link-button" data-action="add-scope" data-id="${esc(t.id)}">整理範圍＋</button></div><div class="subject-progress-list">${subjectRows||'<span class="muted small">尚未設定考科</span>'}</div><p class="muted small">配分合計 ${subjects.reduce((sum,subject)=>sum+Number(t.subjectWeights?.[subject]||0),0)}%・已讀完定義：手動標記或完成至少一項任務</p></div></article>`;
+      const date=parseKey(t.examDate),days=Math.max(0,Math.ceil((date-new Date(new Date().setHours(0,0,0,0)))/86400000)),progress=targetWeightedProgress(t);
+      return `<article class="target-card" data-school-card data-id="${esc(t.id)}" tabindex="0" aria-label="${esc(targetLabel(t))}報考進度，按 Enter 查看詳細"><div class="target-card-head"><div><h2><span class="target-dot ${index%2?'teal':''}"></span>${esc(targetLabel(t))}</h2><p>${esc(t.department)}</p></div><div class="target-card-actions"><button class="link-button" data-action="open-school" data-id="${esc(t.id)}">查看詳細 →</button><button class="text-button" data-action="delete-target" data-id="${esc(t.id)}" aria-label="移除 ${esc(targetLabel(t))}">移除</button></div></div><div class="target-meta"><span>考試日期<b>${fullDate(date)}</b></span><span>距離考試<b>${days} 天</b></span></div><div class="target-overall-progress"><div class="target-overall-heading"><b>整體進度</b><strong>${progress}%</strong></div><div class="target-overall-bar" role="progressbar" aria-label="${esc(targetLabel(t))}整體進度" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div><small>依考科配分加權</small></div><div class="subject-block"><div class="subject-block-head"><b>考科進度</b></div><div class="target-subject-list">${renderTargetSubjectSummary(t)||'<span class="muted small">尚未設定考科</span>'}</div></div></article>`;
+    }).join('');
+  }
+  function renderTargetSubjectSummary(target){
+    const chapters=state.chapters.filter(chapter=>(chapter.goalIds||[]).includes(target.id)),subjects=[...new Set([...(target.subjects||[]),...chapters.map(chapter=>chapter.subject)])];
+    return subjects.map(subject=>{
+      const progress=subjectReadProgress(target,subject),weight=Number(target.subjectWeights?.[subject]||0),count=progress.chapters.length?`${progress.read.length} / ${progress.chapters.length} 章`:'尚未加入章節';
+      return `<div class="target-subject-row"><div class="target-subject-heading"><b>${esc(subject)} <span>${weight}%</span></b><small>${count}</small></div><div class="target-subject-bar" role="progressbar" aria-label="${esc(subject)}已讀章節進度" aria-valuenow="${progress.percent}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress.percent}%"></span></div></div>`;
     }).join('');
   }
   function targetPreset(target){
@@ -481,7 +487,9 @@
       case'plan-history':openHistoryDialog();break;case'restore-version':restoreVersion(Number(action.dataset.index));break;
     }return;}
     const dateButton=event.target.closest('[data-date]:not([data-action])');if(dateButton){state.selectedDate=dateButton.dataset.date;state.planView='day';save();go('plan');}
+    const schoolCard=event.target.closest('[data-school-card]');if(schoolCard&&!event.target.closest('button,a,input,select'))goSchool(schoolCard.dataset.id);
   });
+  document.addEventListener('keydown',event=>{const card=event.target.closest('[data-school-card][tabindex]');if(!card||event.target.closest('button,a,input,select')||!['Enter',' '].includes(event.key))return;event.preventDefault();goSchool(card.dataset.id);});
   document.addEventListener('click',event=>{const view=event.target.closest('[data-view]');if(view){state.planView=view.dataset.view;save();renderPlan();}});
   document.addEventListener('change',event=>{
     if(event.target.matches('[data-chapter-index]')){const index=Number(event.target.dataset.chapterIndex);if(parsedChapters[index])parsedChapters[index].selected=event.target.checked;}
