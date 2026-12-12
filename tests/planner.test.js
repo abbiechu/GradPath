@@ -24,6 +24,27 @@ test('generated plan respects daily limits and never schedules on rest days',()=
   assert.ok(result.tasks.some(t=>t.chapterId==='db'));
 });
 
+test('generated plan interleaves multiple subjects on the same day',()=>{
+  const subjects=['資料庫系統','統計學','管理資訊系統'];
+  const multiSubjectChapters=subjects.flatMap((subject,index)=>[
+    {id:`${index}-a`,subject,name:`${subject} 第一章`,priority:1,goalIds:['soon']},
+    {id:`${index}-b`,subject,name:`${subject} 第二章`,priority:1,goalIds:['soon']}
+  ]);
+  const result=Planner.generateTasks({chapters:multiSubjectChapters,targets:[{id:'soon',examDate:'2027-01-15',subjectWeights:Object.fromEntries(subjects.map(subject=>[subject,Math.round(100/subjects.length)]))}],availability:[3,3,0,0,0,0,0],tasks:[],startDate:'2026-12-07',today:'2026-12-07',days:2,minutes:60});
+  const mondaySubjects=new Set(result.tasks.filter(task=>task.date==='2026-12-07').map(task=>task.subject));
+  assert.ok(mondaySubjects.size>1);
+});
+
+test('generated plan starts today when given an earlier start date and titles tasks with chapter names',()=>{
+  const result=Planner.generateTasks({chapters:[
+    {id:'chapter-a',subject:'資料庫系統',name:'交易處理',goalIds:['soon']},
+    {id:'chapter-b',subject:'資料庫系統',name:'索引結構',goalIds:['soon']}
+  ],targets,availability:[3,3,3,3,3,3,3],tasks:[],startDate:'2026-12-01',today:'2026-12-12',days:7,minutes:60});
+  assert.equal(result.tasks.length,2);
+  assert.ok(result.tasks.every(task=>task.date>='2026-12-12'));
+  assert.deepEqual(result.tasks.map(task=>task.title),['交易處理','索引結構']);
+});
+
 test('manual placement rejects rest days and over-capacity additions',()=>{
   const existing=[{id:'busy',date:'2026-12-07',minutes:45}];
   assert.equal(Planner.canFit('2026-12-07',30,existing,availability),false);

@@ -7,7 +7,7 @@
   <meta name="description" content="研途 GradPath：以清晰節奏準備研究所考試。">
   <title>研途 GradPath｜研究所考試進度規劃</title>
   <style>[hidden] { display: none !important; }</style>
-  <link rel="stylesheet" href="styles.css?v=20261212-weekly-review-fix">
+  <link rel="stylesheet" href="styles.css?v=20261212-ux-refinements">
 </head>
 <body>
   <div class="refresh-progress" aria-hidden="true"></div>
@@ -53,12 +53,12 @@
       </header>
       <div class="page-content" id="page-content">
         <section class="screen" data-page="overview">
-          <div class="page-heading"><div><p class="eyebrow" id="today-label"></p><h1>早安，<span id="greeting-name">同學</span></h1><p class="subheading">把今天的重點做好，穩穩走向你的研究所目標。</p></div><button class="button primary" data-screen="plan">查看本週計畫 <span>→</span></button></div>
+          <div class="page-heading"><div><p class="eyebrow" id="today-label"></p><h1><span id="greeting">早安，</span><span id="greeting-name">同學</span></h1><p class="subheading">把今天的重點做好，穩穩走向你的研究所目標。</p></div><button class="button primary" data-screen="plan">查看本週計畫 <span>→</span></button></div>
           <div id="overview-no-targets" data-no-targets hidden></div>
           <div class="kpi-grid">
             <article class="kpi-card"><div class="kpi-label">本週任務完成<span class="kpi-icon green">✓</span></div><strong id="weekly-completion" class="kpi-value">0%</strong><p id="weekly-count" class="muted small"></p><div class="progress"><span id="weekly-progress"></span></div></article>
             <article class="kpi-card"><div class="kpi-label">本週排定時數<span class="kpi-icon blue">◷</span></div><strong id="weekly-hours" class="kpi-value">0 小時</strong><p class="muted small">依照你的可讀時間安排</p></article>
-            <article class="kpi-card"><div class="kpi-label">待加強章節<span class="kpi-icon amber">◎</span></div><strong id="weak-chapters" class="kpi-value">0 個</strong><p class="muted small">熟悉度低於 3 分</p></article>
+            <article class="kpi-card"><div class="kpi-label">待加強章節<span class="kpi-icon amber">◎</span></div><strong id="weak-chapters" class="kpi-value">0 個</strong><p class="muted small">已讀且熟悉度 1–2 分</p></article>
           </div>
           <div class="dashboard-grid">
             <div class="stack">
@@ -76,7 +76,7 @@
         <section class="screen" data-page="targets" hidden>
           <div class="page-heading"><div><p class="eyebrow">考試日期、考科與範圍集中管理</p><h1>報考學校</h1><p class="subheading">從清單選擇學校，或自行輸入；分別設定考試資訊，確認相同章節後可共用讀書任務。</p></div><button class="button primary" data-action="add-target">＋ 新增學校</button></div>
           <div id="targets-page-list" class="target-cards"></div>
-          <section class="panel callout-note"><b>共用章節的處理方式</b><p class="muted">系統會比對章節名稱並提出可能重複項目；只有經你確認的章節才會共用。相似但不同的內容會保留為不同章節。</p></section>
+          <section class="panel callout-note"><b>共用章節的處理方式</b><p class="muted">同一考科、章節名稱相同時會自動共用，完成一次即更新所有相關學校；考科名稱不同（如資訊科技概論與計算機概論）則分開計算。</p></section>
         </section>
 
         <section class="screen" data-page="school" hidden><div id="school-detail-content"></div></section>
@@ -101,13 +101,13 @@
           <div class="page-heading"><div><p class="eyebrow">每週回顧・計畫版本 <span id="version-label"></span></p><h1>把下週排得更適合你</h1><p class="subheading">根據完成回報、熟悉度與可讀時數，預覽整份調整建議。</p></div><button class="button" data-screen="plan">返回讀書計畫</button></div>
           <div id="review-no-targets" data-no-targets hidden></div>
           <div class="review-stats" id="review-stats"></div>
-          <div class="review-layout"><section class="panel"><div class="panel-heading"><div><h2>調整建議預覽</h2><p class="muted small">依逾期任務、已讀熟悉度與各校考期提供規則建議。</p></div><div class="review-heading-actions"><button class="button compact" data-action="weekly-summary">✦ 產生本週總結</button><span class="pill ai-pill">規則建議</span></div></div><div id="review-callout" class="review-callout"></div><div id="weekly-summary-result" class="weekly-summary-result" role="status" aria-live="polite" hidden></div><p id="review-refresh-meta" class="review-refresh-meta" role="status" aria-live="polite">尚未手動重新計算建議</p><div id="review-changes" class="review-changes"></div><div class="action-row"><button class="button" data-action="refresh-review">重新計算建議</button><button class="button" data-action="ignore-review">忽略建議</button><button class="button primary" data-action="accept-review">採用整份調整</button></div></section><div class="stack"><section class="panel"><div class="panel-heading"><h2>調整原因</h2><span class="kpi-icon amber">i</span></div><div id="review-reasons" class="reason-list"></div></section><section class="panel"><div class="panel-heading"><h2>採用後的紀錄</h2><span class="kpi-icon green">↺</span></div><div class="info-list"><p><b>保留原計畫版本</b><span>每次採用調整都會新增版本紀錄。</span></p><p><b>已完成回報不會被重算覆蓋</b><span>完成狀態與熟悉度將持續保留。</span></p></div></section></div></div>
+          <div class="review-layout"><section class="panel"><div class="panel-heading"><div><h2>調整建議預覽</h2><p class="muted small">依逾期任務、已讀熟悉度與各校考期提供規則建議。</p></div><div class="review-heading-actions"><button class="button compact" data-action="weekly-summary">✦ 產生本週總結</button><span class="pill ai-pill">規則建議</span></div></div><div id="review-callout" class="review-callout"></div><div id="weekly-summary-result" class="weekly-summary-result" role="status" aria-live="polite" hidden></div><p id="review-refresh-meta" class="review-refresh-meta" role="status" aria-live="polite">尚未手動重新計算建議</p><div id="review-changes" class="review-changes"></div><div class="action-row"><button class="button" data-action="refresh-review">重新計算建議</button><button class="button" data-action="ignore-review">忽略建議</button><button class="button primary" data-action="accept-review">採用整份調整</button></div></section><div class="stack"><section class="panel" id="review-reasons-card"><div class="panel-heading"><h2>調整原因</h2><span class="kpi-icon amber">i</span></div><div id="review-reasons" class="reason-list"></div></section><section class="panel"><div class="panel-heading"><h2>採用後的紀錄</h2><span class="kpi-icon green">↺</span></div><div class="info-list"><p><b>保留原計畫版本</b><span>每次採用調整都會新增版本紀錄。</span></p><p><b>已完成回報不會被重算覆蓋</b><span>完成狀態與熟悉度將持續保留。</span></p></div></section></div></div>
         </section>
 
         <section class="screen" data-page="settings" hidden>
           <div class="page-heading"><div><p class="eyebrow">排程上限與休息安排</p><h1>時間與偏好</h1><p class="subheading">設定每天能投入的讀書時數；計畫不會超過此上限。</p></div><button class="button primary" data-action="save-settings">儲存設定</button></div>
           <section class="panel settings-panel"><div class="panel-heading"><div><h2>每週可讀時間</h2><p class="muted small">每一天分別設定可用時數，0 小時即為休息日。</p></div><span class="pill">週上限 <b id="weekly-cap"></b></span></div><div id="availability-fields" class="availability-grid"></div><div class="form-hint">系統排程會遵守你設定的每日上限；若時間不足以排完範圍，會顯示未安排項目供你調整。</div></section>
-          <section class="panel settings-panel"><div class="panel-heading"><div><h2>帳號與雲端資料</h2><p class="muted small">你的計畫同步至此 Google 帳戶。</p></div></div><p class="muted">學校、考試範圍、任務與回報會保存在 Firestore，並在此瀏覽器留有本機備份。AI 範圍整理使用 Gemini，每日最多 20 次；每週調整建議仍由本機規則產生。</p><button class="button danger-outline" data-action="reset-demo">清除此帳戶的計畫</button></section>
+          <section class="panel settings-panel"><div class="panel-heading"><div><h2>帳號與雲端資料</h2><p class="muted small">你的計畫同步至此 Google 帳戶。</p></div></div><p class="muted">學校、考試範圍、任務與回報會保存在 Firestore，並在此瀏覽器留有本機備份。AI 範圍整理與每週總結使用 Gemini，每日共最多 20 次；調整建議由規則產生。</p><button class="button danger-outline" data-action="reset-demo">清除此帳戶的計畫</button></section>
         </section>
       </div>
       <nav class="mobile-nav" aria-label="手機導覽"><button data-screen="overview" class="active"><span>01</span>總覽</button><button data-screen="plan"><span>02</span>計畫</button><button data-screen="checkin"><span>03</span>回報</button><button data-screen="review"><span>04</span>回顧</button><button data-screen="targets"><span>05</span>學校</button><button data-screen="settings" aria-label="時間與偏好"><span>06</span>設定</button></nav>
@@ -115,10 +115,10 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="app-dialog" class="app-dialog"><form method="dialog"><button class="dialog-close" aria-label="關閉">×</button></form><div id="dialog-content"></div></dialog>
-  <script src="data.js?v=20261212-weekly-review-fix"></script>
-  <script src="planner.js?v=20261212-weekly-review-fix"></script>
-  <script src="schools.js?v=20261212-weekly-review-fix"></script>
-  <script src="target-utils.js?v=20261212-weekly-review-fix"></script>
-  <script type="module" src="firebase.js?v=20261212-weekly-review-fix"></script>
+  <script src="data.js?v=20261212-ux-refinements"></script>
+  <script src="planner.js?v=20261212-ux-refinements"></script>
+  <script src="schools.js?v=20261212-ux-refinements"></script>
+  <script src="target-utils.js?v=20261212-ux-refinements"></script>
+  <script type="module" src="firebase.js?v=20261212-ux-refinements"></script>
 </body>
 </html>

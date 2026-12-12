@@ -29,10 +29,10 @@
   }
 
   function generateTasks({chapters,targets,availability,tasks,startDate,today,days=14,minutes=60}){
-    const start=parseDate(startDate),loads=Array(days).fill(0),planned=new Set();
+    const requestedStart=parseDate(startDate),currentDay=parseDate(today||startDate),start=requestedStart<currentDay?currentDay:requestedStart,loads=Array(days).fill(0),planned=new Set(),subjectsByDay=Array.from({length:days},()=>new Set());
     tasks.forEach(t=>{
       const offset=Math.round((parseDate(t.date)-start)/86400000);
-      if(offset>=0&&offset<days)loads[offset]+=Number(t.minutes||0);
+      if(offset>=0&&offset<days){loads[offset]+=Number(t.minutes||0);subjectsByDay[offset].add(t.subject);}
       planned.add(`${t.chapterId}:${t.date}`);
     });
     const completedChapterIds=new Set(tasks.filter(task=>task.done).map(task=>task.chapterId));
@@ -43,18 +43,29 @@
       if(needsReview)reviewChapterIds.add(chapter.id);
       return !read||needsReview;
     }).sort((a,b)=>chapterScore(b,targets,today)-chapterScore(a,targets,today)||a.priority-b.priority);
-    const generated=[];let skipped=0;
-    for(const chapter of ordered){
-      let placed=false;
-      for(let offset=0;offset<days;offset++){
-        const date=dateKey(addDays(start,offset)),weekday=weekdayIndex(date);
-        if(Number(availability[weekday]||0)===0||planned.has(`${chapter.id}:${date}`)||loads[offset]+minutes>Number(availability[weekday]||0)*60)continue;
-        const review=reviewChapterIds.has(chapter.id);
-        generated.push({id:`generated-${Date.now()}-${generated.length}`,chapterId:chapter.id,subject:chapter.subject,title:review?'複習':'觀念複習與練習',description:review?`章節「${chapter.name}」已讀完，熟悉度 ${chapter.familiarity} 分；安排複習並檢查仍不熟悉的部分。`:`依考試範圍複習「${chapter.name}」，完成練習並整理錯題。`,date,minutes,goalIds:[...chapter.goalIds],done:false,familiarity:chapter.familiarity??null,completedAt:null,kind:'generated'});
-        loads[offset]+=minutes;planned.add(`${chapter.id}:${date}`);placed=true;break;
+    const queues=new Map();ordered.forEach(chapter=>{if(!queues.has(chapter.subject))queues.set(chapter.subject,[]);queues.get(chapter.subject).push(chapter);});
+    const subjectOrder=[...queues.keys()],generated=[];let subjectCursor=0;
+    for(let offset=0;offset<days;offset++){
+      const date=dateKey(addDays(start,offset)),weekday=weekdayIndex(date),limit=Number(availability[weekday]||0)*60;
+      while(limit>0&&loads[offset]+minutes<=limit){
+        const candidates=subjectOrder.map(subject=>({subject,queue:queues.get(subject)})).filter(({queue})=>queue.length>0);
+        if(!candidates.length)break;
+        const hasUnrepresented=candidates.some(({subject})=>!subjectsByDay[offset].has(subject));
+        let selected=null;
+        for(let step=0;step<subjectOrder.length;step++){
+          const index=(subjectCursor+step)%subjectOrder.length,subject=subjectOrder[index],queue=queues.get(subject);
+          if(!queue.length||(hasUnrepresented&&subjectsByDay[offset].has(subject)))continue;
+          const chapterIndex=queue.findIndex(chapter=>!planned.has(`${chapter.id}:${date}`));
+          if(chapterIndex<0)continue;
+          selected={index,subject,queue,chapter:queue.splice(chapterIndex,1)[0]};break;
+        }
+        if(!selected)break;
+        const {index,subject,chapter}=selected,review=reviewChapterIds.has(chapter.id);
+        generated.push({id:`generated-${Date.now()}-${generated.length}`,chapterId:chapter.id,subject,title:chapter.name,description:review?`章節「${chapter.name}」已讀完，熟悉度 ${chapter.familiarity} 分；安排複習並檢查仍不熟悉的部分。`:`依考試範圍複習「${chapter.name}」，完成練習並整理錯題。`,date,minutes,goalIds:[...chapter.goalIds],done:false,familiarity:chapter.familiarity??null,completedAt:null,kind:'generated'});
+        loads[offset]+=minutes;subjectsByDay[offset].add(subject);planned.add(`${chapter.id}:${date}`);subjectCursor=(index+1)%subjectOrder.length;
       }
-      if(!placed)skipped++;
     }
+    const skipped=[...queues.values()].reduce((sum,queue)=>sum+queue.length,0);
     return {tasks:generated,skipped};
   }
 

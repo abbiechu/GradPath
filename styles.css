@@ -79,6 +79,7 @@ body {
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .68; }
+.action-row .button:disabled { cursor: not-allowed; opacity: .52; }
 
 button:focus-visible,
 a:focus-visible,
@@ -444,7 +445,11 @@ textarea:focus-visible {
 .month-cell:hover { background: #efeee6; }
 .month-cell.outside { background: #f5f4ee; color: #77837a; }
 .month-cell.today { box-shadow: inset 0 3px var(--accent); background: var(--accent-soft); }
-.month-count { display: block; margin-top: 7px; color: var(--pine-mid); font-size: 9px; }
+.month-date-number { display: block; }
+.month-task { display: block; overflow: hidden; margin-top: 4px; border-left: 2px solid var(--pine-mid); padding: 2px 3px; background: #e8eee7; color: var(--ink); font-size: 9px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.month-task b { font-weight: 700; }
+.month-task.done { opacity: .58; text-decoration: line-through; }
+.month-count { display: block; margin-top: 4px; color: var(--pine-mid); font-size: 9px; }
 .day-view { max-width: 820px; margin: 0 auto; padding: 19px 22px; }
 .day-view h2 { margin: 4px 0 12px; font-family: var(--serif); font-size: 22px; }
 .plan-summary { display: flex; justify-content: space-between; gap: 12px; margin-top: 13px; color: var(--muted); font-size: 12px; }
@@ -561,8 +566,10 @@ textarea:focus-visible {
 .subject-progress-empty { justify-self: end; color: var(--muted); font-size: 10px; }
 .subject-chapter-empty { padding: 0 0 11px; color: var(--muted); font-size: 11px; }
 .subject-chapter-list { padding: 0 0 5px 10px; }
-.subject-chapter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; }
+.subject-chapter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; }
 .subject-chapter-title { min-width: 0; color: var(--ink); font-size: 11px; line-height: 1.45; }
+.chapter-delete { border: 1px solid var(--line-strong); padding: 4px 7px; background: transparent; color: var(--muted); font-size: 10px; }
+.chapter-delete:hover { border-color: var(--danger, #a74735); color: var(--danger, #a74735); }
 .school-detail { max-width: 1120px; margin: 0 auto; }
 .school-detail-topline { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line-strong); padding: 2px 0 12px; }
 .school-detail-topline .eyebrow { margin: 0; }
@@ -703,7 +710,8 @@ textarea:focus-visible {
   .calendar-day:nth-child(7) { grid-column: span 2; }
   .calendar-day:nth-child(n+8) { display: none; }
   .calendar-items { padding: 7px; }
-  .month-cell { min-height: 67px; padding: 5px; font-size: 11px; }
+  .month-cell { min-height: 82px; padding: 4px; font-size: 11px; }
+  .month-task { margin-top: 3px; padding: 2px; font-size: 8px; }
   .month-count { font-size: 8px; }
   .target-card { grid-template-columns: minmax(0, 1fr); row-gap: 15px; padding: 18px 2px; }
   .target-card-head, .target-meta, .target-overall-progress, .subject-block { grid-column: 1; grid-row: auto; }
@@ -775,8 +783,9 @@ textarea:focus-visible {
   .chapter-row > small { display: none; }
   .parse-subject-select { min-width: 90px; max-width: 120px; }
   .subject-chapter-list { padding-left: 0; }
-  .subject-chapter-row { grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+  .subject-chapter-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 7px; }
   .subject-chapter-title { grid-column: 1 / -1; }
+  .chapter-delete { grid-column: 3; }
   .goal-progress-bar { width: 58px; }
   .target-card h2 { font-size: 20px; }
   .target-card-actions { gap: 7px; }

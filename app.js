@@ -37,6 +37,7 @@
   const targetLabel=target=>target?.school||target?.name||'未命名學校';
   const chapterHasCompletedTask=chapter=>state.tasks.some(task=>task.chapterId===chapter.id&&task.done);
   const chapterIsRead=chapter=>Boolean(chapter.manualDone||chapterHasCompletedTask(chapter));
+  const lowFamiliarityReadChapters=()=>state.chapters.filter(chapter=>chapterIsRead(chapter)&&Number(chapter.familiarity)>=1&&Number(chapter.familiarity)<=2);
   const chaptersForTargetSubject=(target,subject)=>state.chapters.filter(chapter=>chapter.subject===subject&&(chapter.goalIds||[]).includes(target.id));
   const subjectReadProgress=(target,subject)=>{const chapters=chaptersForTargetSubject(target,subject),read=chapters.filter(chapterIsRead),ratio=chapters.length?read.length/chapters.length:0;return {chapters,read,ratio,percent:Math.round(ratio*100),familiar:read.filter(chapter=>Number(chapter.familiarity||0)>=4).length};};
   const targetWeightedProgress=target=>{const subjects=[...new Set(target.subjects||[])],weights=subjects.map(subject=>Number(target.subjectWeights?.[subject]||0)),weightTotal=weights.reduce((sum,weight)=>sum+weight,0);if(!subjects.length)return 0;return Math.round(100*subjects.reduce((sum,subject,index)=>sum+subjectReadProgress(target,subject).ratio*(weightTotal?weights[index]:1),0)/(weightTotal||subjects.length));};
@@ -117,26 +118,30 @@
   function renderOverview(){
     const today=parseKey(todayKey()),week=weekStart(today),weekDates=Array.from({length:7},(_,i)=>keyOf(addDays(week,i)));
     $('#today-label').textContent=`${weekdays[dayIndex(today)]}・${fullDate(today)}`;
+    const hour=new Date().getHours();$('#greeting').textContent=hour>=5&&hour<11?'早安，':hour>=11&&hour<18?'午安，':'晚安，';
     const weekTasks=state.tasks.filter(t=>weekDates.includes(t.date));
     const done=weekTasks.filter(t=>t.done).length,percent=weekTasks.length?Math.round(done/weekTasks.length*100):0;
     $('#weekly-completion').textContent=`${percent}%`;$('#weekly-count').textContent=`${done} / ${weekTasks.length} 項已完成`;
     $('#weekly-progress').style.width=`${percent}%`;$('#weekly-progress').parentElement.setAttribute('aria-valuenow',percent);
     const minutes=weekTasks.reduce((sum,t)=>sum+t.minutes,0);$('#weekly-hours').textContent=`${(minutes/60).toFixed(minutes%60?1:0)} 小時`;
-    $('#weak-chapters').textContent=`${state.chapters.filter(c=>c.familiarity<3).length} 個`;
+    $('#weak-chapters').textContent=`${lowFamiliarityReadChapters().length} 個`;
     const todayTasks=tasksOn(todayKey());$('#today-summary').textContent=`${fmtDate(today,{month:'long',day:'numeric'})}・${todayTasks.length} 項任務`;
     $('#today-task-list').innerHTML=todayTasks.length?todayTasks.map(taskRow).join(''):'<div class="empty-state"><b>今天沒有排定任務</b>可以在讀書計畫新增任務，或享受休息日。</div>';
     $('#week-strip').innerHTML=weekDates.map((key,i)=>{const d=parseKey(key),items=tasksOn(key),isToday=key===todayKey();return `<button class="week-day ${isToday?'today':''}" data-date="${key}" aria-label="${weekdays[i]} ${fmtDate(d)}，${items.length} 項任務"><div class="week-day-name">${weekdayShort[i]}${isToday?'・今天':''}</div><div class="week-day-date">${d.getDate()}</div><div class="week-day-count">${items.length?`${items.length} 項`:state.availability[i]?'空白':'休息'}</div></button>`;}).join('');
     $('#goal-list').innerHTML=state.targets.length?state.targets.map((t,i)=>{const chapters=state.chapters.filter(c=>(c.goalIds||[]).includes(t.id)),progress=targetWeightedProgress(t);return `<div class="goal-row"><span class="target-dot ${i%2?'teal':''}"></span><div><div class="goal-name">${esc(targetLabel(t))}</div><div class="goal-sub">${esc(t.department)}・${chapters.length} 個章節</div></div><div class="goal-progress">${progress}%<span>整體進度</span><div class="progress goal-progress-bar"><span style="width:${progress}%"></span></div></div></div>`;}).join(''):'<div class="muted small">新增學校後，這裡會顯示準備進度。</div>';
-    const weak=[...state.chapters].filter(c=>c.familiarity<3).sort((a,b)=>a.familiarity-b.familiarity)[0];
-    $('#focus-title').textContent=weak?`${weak.subject}・${weak.name}`:'先建立你的讀書計畫';
-    $('#focus-copy').textContent=weak?`熟悉度 ${weak.familiarity} / 5。這個共用章節會列為近期優先複習，完成一次即可推進所有關聯目標。`:'新增考試目標及考試範圍，開始建立你的專屬進度。';
+    const ratedRead=state.chapters.filter(chapter=>chapter.name!=='綜合複習'&&chapterIsRead(chapter)).sort((a,b)=>{const aRating=Number(a.familiarity)||Infinity,bRating=Number(b.familiarity)||Infinity;return aRating-bRating;});
+    const nextTask=state.tasks.filter(task=>!task.done&&task.date>=todayKey()).sort((a,b)=>a.date.localeCompare(b.date)).map(task=>({task,chapter:chapterById(task.chapterId)})).find(item=>item.chapter&&item.chapter.name!=='綜合複習');
+    const focusChapter=ratedRead[0]||nextTask?.chapter,focusRating=focusChapter&&Number(focusChapter.familiarity)>0?`熟悉度 ${Number(focusChapter.familiarity)} / 5`:'尚未評分';
+    $('#focus-title').textContent=focusChapter?`${focusChapter.subject}・${focusChapter.name}`:'先建立你的讀書計畫';
+    const focusReason=focusChapter&&Number(focusChapter.familiarity)>0?'已讀章節中熟悉度最低，建議列為近期複習。':focusChapter&&chapterIsRead(focusChapter)?'這個已讀章節尚未評分，可補上熟悉度。':'最近排定的任務章節，依計畫完成可推進進度。';
+    $('#focus-copy').textContent=focusChapter?`${focusRating}。${focusReason}${(focusChapter.goalIds||[]).length>1?'這個共用章節完成一次即可推進所有關聯目標。':''}`:'新增考試目標及考試範圍，開始建立你的專屬進度。';
     const pending=todayTasks.filter(t=>!t.done).length,reminders=[];
     if(pending)reminders.push(['✓','完成今日學習回報',`還有 ${pending} 項任務尚未回報`]);
     reminders.push(['↺','進行本週回顧','檢視落後任務並調整下週安排']);
     if(!state.targets.length)reminders.unshift(['＋','建立第一個考試目標','開始設定校系、考科與範圍']);
     $('#reminder-list').innerHTML=reminders.map(r=>`<div class="reminder"><span class="reminder-icon">${r[0]}</span><div><b>${r[1]}</b><span>${r[2]}</span></div></div>`).join('');
   }
-  function taskRow(t){const c=chapterById(t.chapterId);return `<div class="task-row"><button class="task-toggle ${t.done?'done':''}" data-action="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done?'取消完成':'標記完成'}：${esc(t.title)}" aria-pressed="${t.done}">✓</button><div class="task-copy"><div class="task-title ${t.done?'done-text':''}"><span class="subject-dot ${subjectColor(t.subject)}"></span>${esc(t.subject)}・${esc(c?.name||t.title)}</div><div class="task-meta">${esc(t.title)}${t.goalIds.length>1?'・共用章節':''}</div></div><span class="task-duration">${t.minutes} 分鐘</span></div>`;}
+  function taskRow(t){const c=chapterById(t.chapterId),chapterName=c?.name||t.title,activity=t.title===chapterName?(t.kind==='generated'?(t.description?.includes('已讀完')?'複習':'觀念複習與練習'):t.title):t.title;return `<div class="task-row"><button class="task-toggle ${t.done?'done':''}" data-action="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done?'取消完成':'標記完成'}：${esc(t.title)}" aria-pressed="${t.done}">✓</button><div class="task-copy"><div class="task-title ${t.done?'done-text':''}"><span class="subject-dot ${subjectColor(t.subject)}"></span>${esc(t.subject)}・${esc(chapterName)}</div><div class="task-meta">${esc(activity)}${t.goalIds.length>1?'・共用章節':''}</div></div><span class="task-duration">${t.minutes} 分鐘</span></div>`;}
   function renderTargets(){
     const host=$('#targets-page-list');
     if(!state.targets.length){host.innerHTML='<div class="panel empty-state"><b>還沒有報考學校</b><p>從清單選擇學校，或自行輸入；之後可修改考試日期、考科與配分。</p><p><button class="button primary" data-action="add-first-school">＋ 新增第一所學校</button></p></div>';return;}
@@ -177,7 +182,7 @@
       const progress=subjectReadProgress(target,subject),weight=target.subjectWeights?.[subject],key=`${target.id}::${subject}`,isOpen=expanded.has(key);
       if(!progress.chapters.length)return `<details class="subject-progress" data-progress-key="${esc(key)}" ${isOpen?'open':''}><summary><span class="subject-progress-name">${esc(subject)}${weight!=null?`<small>${esc(weight)}%</small>`:''}</span><span class="subject-progress-empty">尚未加入章節</span></summary><div class="subject-chapter-empty">這個考科還沒有章節，請使用「整理範圍＋」加入。</div></details>`;
       const segments=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Number(chapter.familiarity??3),tone=read?(familiarity>=4?'read-strong':'read-soft'):'unread';return `<span class="chapter-progress-segment ${tone}" title="${esc(chapter.name)}・${read?'已讀完':'未讀完'}"></span>`;}).join('');
-      const rows=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Math.max(1,Math.min(5,Number(chapter.familiarity)||3));return `<div class="subject-chapter-row"><span class="subject-chapter-title">${esc(chapter.name)}</span><label class="chapter-read-label"><input type="checkbox" data-manual-chapter="${esc(chapter.id)}" ${read?'checked':''}><span>已讀完</span></label><label class="chapter-familiarity-label"><span>熟悉度</span><select data-chapter-familiarity="${esc(chapter.id)}" aria-label="${esc(chapter.name)}熟悉度">${[1,2,3,4,5].map(rating=>`<option value="${rating}" ${rating===familiarity?'selected':''}>${rating}</option>`).join('')}</select></label></div>`;}).join('');
+      const rows=progress.chapters.map(chapter=>{const read=chapterIsRead(chapter),familiarity=Math.max(1,Math.min(5,Number(chapter.familiarity)||3));return `<div class="subject-chapter-row"><span class="subject-chapter-title">${esc(chapter.name)}</span><label class="chapter-read-label"><input type="checkbox" data-manual-chapter="${esc(chapter.id)}" ${read?'checked':''}><span>已讀完</span></label><label class="chapter-familiarity-label"><span>熟悉度</span><select data-chapter-familiarity="${esc(chapter.id)}" aria-label="${esc(chapter.name)}熟悉度">${[1,2,3,4,5].map(rating=>`<option value="${rating}" ${rating===familiarity?'selected':''}>${rating}</option>`).join('')}</select></label><button class="chapter-delete" type="button" data-action="delete-chapter" data-chapter-id="${esc(chapter.id)}" data-target-id="${esc(target.id)}" aria-label="刪除章節：${esc(chapter.name)}">刪除</button></div>`;}).join('');
       return `<details class="subject-progress" data-progress-key="${esc(key)}" ${isOpen?'open':''}><summary><span class="subject-progress-name">${esc(subject)}${weight!=null?`<small>${esc(weight)}%</small>`:''}</span><span class="subject-progress-count">${progress.read.length} / ${progress.chapters.length} 章・${progress.percent}%</span><span class="chapter-progress-bar" role="progressbar" aria-label="${esc(subject)}已讀章節進度" aria-valuenow="${progress.read.length}" aria-valuemin="0" aria-valuemax="${progress.chapters.length}">${segments}</span><span class="subject-progress-meta">熟悉 ${progress.familiar} 章</span></summary><div class="subject-chapter-list">${rows}</div></details>`;
     }).join('');
   }
@@ -189,13 +194,14 @@
     const filter=$('#goal-filter'),examSubjects=[...new Set(state.targets.flatMap(target=>target.subjects||[]))];if(filter){const selected=filter.value||'all';filter.innerHTML='<option value="all">所有考科</option>'+examSubjects.map(subject=>`<option value="${esc(subject)}">${esc(subject)}</option>`).join('');if([...filter.options].some(o=>o.value===selected))filter.value=selected;}
     const subjectFilter=filter?.value||'all';$$('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===view));
     const host=$('#plan-calendar');
+    const taskChapterName=task=>chapterById(task.chapterId)?.name||task.title;
     if(view==='day'){
       const key=state.selectedDate||todayKey(),items=tasksOn(key,subjectFilter);host.innerHTML=`<section class="day-view"><p class="eyebrow">${weekdays[dayIndex(key)]}・${fullDate(parseKey(key))}</p><h2>當日任務</h2>${items.length?items.map(taskRow).join(''):`<div class="empty-state"><b>${state.availability[dayIndex(key)]?'目前沒有任務':'這是你的休息日'}</b>${state.availability[dayIndex(key)]?'可新增任務或保留彈性時間。':'先好好休息，再繼續下一步。'}</div>`}</section>`;
     }else if(view==='month'){
       const gridStart=weekStart(month),monthDates=Array.from({length:42},(_,i)=>addDays(gridStart,i));
-      host.innerHTML=`<div class="calendar-month">${monthDates.map(d=>{const key=keyOf(d),items=tasksOn(key,subjectFilter),inside=d.getMonth()===month.getMonth()&&d.getFullYear()===month.getFullYear();return `<button class="month-cell ${inside?'':'outside'} ${key===todayKey()?'today':''}" data-date="${key}" data-action="select-date">${d.getDate()}${items.length?`<span class="month-count">${items.length} 項任務</span>`:''}</button>`;}).join('')}</div>`;
+      host.innerHTML=`<div class="calendar-month">${monthDates.map(d=>{const key=keyOf(d),items=tasksOn(key,subjectFilter),inside=d.getMonth()===month.getMonth()&&d.getFullYear()===month.getFullYear(),visible=items.slice(0,3);return `<button class="month-cell ${inside?'':'outside'} ${key===todayKey()?'today':''}" data-date="${key}" data-action="select-date"><span class="month-date-number">${d.getDate()}</span>${visible.map(task=>`<span class="month-task ${task.done?'done':''}"><b>${esc(task.subject)}</b>・${esc(taskChapterName(task))}</span>`).join('')}${items.length>visible.length?`<span class="month-count">另有 ${items.length-visible.length} 項</span>`:''}</button>`;}).join('')}</div>`;
     }else{
-      host.innerHTML=`<div class="calendar-grid">${Array.from({length:7},(_,i)=>{const d=dateForDay(i),key=keyOf(d),items=tasksOn(key,subjectFilter),today=key===todayKey();return `<section class="calendar-day"><button class="calendar-day-head ${today?'today':''}" data-date="${key}" data-action="select-date"><b>${weekdays[i]}</b><span>${d.getMonth()+1}/${d.getDate()}${today?'・今天':''}</span></button><div class="calendar-items">${items.length?items.map(t=>`<button class="calendar-task ${subjectColor(t.subject)}" data-action="edit-task" data-id="${esc(t.id)}"><b>${esc(t.subject)}</b>${esc(t.title)}<span>${t.minutes} 分鐘${t.done?'・已完成':''}${t.goalIds.length>1?'・共用':''}</span></button>`).join(''):state.availability[i]===0?'<div class="calendar-rest">休息日<br>留給自己一點空白</div>':'<div class="calendar-rest">尚未安排</div>'}</div></section>`;}).join('')}</div>`;
+      host.innerHTML=`<div class="calendar-grid">${Array.from({length:7},(_,i)=>{const d=dateForDay(i),key=keyOf(d),items=tasksOn(key,subjectFilter),today=key===todayKey();return `<section class="calendar-day"><button class="calendar-day-head ${today?'today':''}" data-date="${key}" data-action="select-date"><b>${weekdays[i]}</b><span>${d.getMonth()+1}/${d.getDate()}${today?'・今天':''}</span></button><div class="calendar-items">${items.length?items.map(t=>`<button class="calendar-task ${subjectColor(t.subject)}" data-action="edit-task" data-id="${esc(t.id)}"><b>${esc(t.subject)}・${esc(taskChapterName(t))}</b><span>${t.minutes} 分鐘${t.done?'・已完成':''}${t.goalIds.length>1?'・共用':''}</span></button>`).join(''):state.availability[i]===0?'<div class="calendar-rest">休息日<br>留給自己一點空白</div>':'<div class="calendar-rest">尚未安排</div>'}</div></section>`;}).join('')}</div>`;
     }
     const weekTasks=state.tasks.filter(t=>Array.from({length:7},(_,i)=>keyOf(dateForDay(i))).includes(t.date)&&(subjectFilter==='all'||t.subject===subjectFilter));
     const mins=weekTasks.reduce((s,t)=>s+t.minutes,0);$('#plan-summary').innerHTML=`<span>本週計畫 <b>${(mins/60).toFixed(mins%60?1:0)} 小時</b>・<b>${weekTasks.length} 項任務</b></span><span>已完成 <b>${weekTasks.filter(t=>t.done).length} 項</b>・計畫版本 <b>${state.planVersion}</b></span>`;
@@ -218,7 +224,7 @@
       }
       return null;
     };
-    const lowChapters=state.chapters.filter(chapter=>chapterIsRead(chapter)&&Number(chapter.familiarity)>=1&&Number(chapter.familiarity)<=2);
+    const lowChapters=lowFamiliarityReadChapters();
     lowChapters.forEach(chapter=>{
       const scheduled=state.tasks.some(task=>task.chapterId===chapter.id&&!task.done&&task.date>=today&&task.date<=endOfWeek);
       const moved=overdue.some(suggestion=>suggestion.chapterId===chapter.id&&suggestion.to&&suggestion.to<=endOfWeek);
@@ -247,19 +253,20 @@
   }
   function renderReview(){
     try{
-    $('#version-label').textContent=`v${state.planVersion}`;const today=todayKey(),weekStartDate=weekStart(parseKey(today)),week=Array.from({length:7},(_,i)=>keyOf(addDays(weekStartDate,i))),items=state.tasks.filter(t=>week.includes(t.date)),done=items.filter(t=>t.done).length,overdue=state.tasks.filter(t=>t.date<today&&!t.done).length,weak=state.chapters.filter(chapter=>chapterIsRead(chapter)&&Number(chapter.familiarity)>=1&&Number(chapter.familiarity)<=2).length;
-    $('#review-stats').innerHTML=`<div class="review-stat"><span>本週已完成</span><b>${done} / ${items.length}</b></div><div class="review-stat"><span>逾期待重新安排</span><b>${overdue} 項</b></div><div class="review-stat"><span>待加強章節 <small>已讀過且熟悉度 1–2</small></span><b>${weak} 個</b></div>`;
-    reviewPlan=makeReview();const changes=reviewPlan.suggestions,counts={overdue:changes.filter(item=>item.type==='overdue').length,review:changes.filter(item=>item.type==='review').length,behind:changes.filter(item=>item.type==='behind').length};
-    $('#review-callout').innerHTML=changes.length?`<b>建議調整 ${changes.length} 項</b>逾期 ${counts.overdue} 項・複習 ${counts.review} 項・進度落後 ${counts.behind} 項。建議排程會遵守每日可讀時數與休息日。`:`<b>${state.targets.length?'目前進度正常':'尚未新增報考學校'}</b>${state.targets.length?'目前沒有逾期、待複習或進度落後的建議。':'新增報考學校與考科後，這裡會依考期顯示進度狀態。'}`;
-    $('#review-refresh-meta').textContent=lastReviewRefresh?`最後計算：${fmtDate(lastReviewRefresh.at,{month:'numeric',day:'numeric'})} ${new Intl.DateTimeFormat('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(lastReviewRefresh.at)}・${lastReviewRefresh.changed===null?`共 ${lastReviewRefresh.count} 項建議`:lastReviewRefresh.changed?'建議內容有變化':'建議內容沒有變化'}`:'尚未手動重新計算建議';
-    $('#review-changes').innerHTML=changes.length?changes.map(s=>{const isOverdue=s.type==='overdue',from=isOverdue?parseKey(s.from):null,to=s.to?parseKey(s.to):null,typeLabel=isOverdue?'逾期':s.type==='review'?'複習':'落後',context=(s.targetNames||[]).length?`${s.targetNames.map(esc).join('、')}・`:'';return `<div class="change-row"><div><div class="change-label"><span class="suggestion-kind ${s.type}">${typeLabel}</span>${isOverdue?'目前安排':'規則建議'}</div><div class="change-title">${context}${esc(s.subject)}・${esc(s.title)}</div><div class="change-meta">${from?`${fmtDate(from,{weekday:'short',month:'numeric',day:'numeric'})}・${s.minutes} 分鐘`:`新增任務・${s.minutes} 分鐘`}</div></div><div class="change-arrow">→</div><div><div class="change-label">建議安排</div><div class="change-title">${to?`${fmtDate(to,{weekday:'short',month:'numeric',day:'numeric'})}・${esc(s.title)}`:'未來 7 天沒有可用時段'}</div><div class="change-meta">${to?`${s.minutes} 分鐘・符合可讀時數`:'可調高時數或手動安排'}</div></div></div>`;}).join(''):reviewPlan.progressByTarget.length?`<div class="review-normal"><b>目前進度正常</b><p>各校實際與應有進度如下：</p>${reviewPlan.progressByTarget.map(item=>`<div class="school-progress-compare"><span>${esc(targetLabel(item.target))}</span><b>實際 ${item.actual}% <i>/</i> 應有 ${item.expected}%</b></div>`).join('')}</div>`:'<div class="empty-state"><b>尚未新增報考學校</b>新增學校並設定考科後，才能計算進度建議。</div>';
-    const reasons=[];if(overdue)reasons.push(['補回逾期未完成任務',`${overdue} 項任務已過安排日期且尚未完成，會優先重排到後續可讀時段。`]);if(weak)reasons.push(['安排已讀低熟悉度章節複習',`${weak} 個已讀章節的熟悉度為 1–2 分，將建議 45 分鐘複習。`]);if(reviewPlan.lagging.length)reasons.push(['補足進度落後考科',`${reviewPlan.lagging.length} 個考科低於依考期計算的應有進度 10 個百分點以上。`]);reasons.push(['遵守可讀時間', '建議時段遵守每日可讀上限與休息日。']);$('#review-reasons').innerHTML=reasons.map(r=>`<div class="reason-item"><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');
+      $('#version-label').textContent=`v${state.planVersion}`;
+      const today=todayKey(),weekStartDate=weekStart(parseKey(today)),week=Array.from({length:7},(_,i)=>keyOf(addDays(weekStartDate,i))),items=state.tasks.filter(t=>week.includes(t.date)),done=items.filter(t=>t.done).length,overdue=state.tasks.filter(t=>t.date<today&&!t.done).length,weak=lowFamiliarityReadChapters().length;
+      $('#review-stats').innerHTML=`<div class="review-stat"><span>本週已完成</span><b>${done} / ${items.length}</b></div><div class="review-stat"><span>逾期待重新安排</span><b>${overdue} 項</b></div><div class="review-stat"><span>待加強章節 <small>已讀且熟悉度 1–2 分</small></span><b>${weak} 個</b></div>`;
+      reviewPlan=makeReview();const changes=reviewPlan.suggestions,counts={overdue:changes.filter(item=>item.type==='overdue').length,review:changes.filter(item=>item.type==='review').length,behind:changes.filter(item=>item.type==='behind').length};
+      const callout=$('#review-callout');callout.hidden=!changes.length;callout.innerHTML=changes.length?`<b>建議調整 ${changes.length} 項</b>逾期 ${counts.overdue} 項・複習 ${counts.review} 項・進度落後 ${counts.behind} 項。建議排程會遵守每日可讀時數與休息日。`:'';
+      $('#review-refresh-meta').textContent=lastReviewRefresh?`最後計算：${fmtDate(lastReviewRefresh.at,{month:'numeric',day:'numeric'})} ${new Intl.DateTimeFormat('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(lastReviewRefresh.at)}・${lastReviewRefresh.changed===null?`共 ${lastReviewRefresh.count} 項建議`:lastReviewRefresh.changed?'建議內容有變化':'建議內容沒有變化'}`:'尚未手動重新計算建議';
+      $('#review-changes').innerHTML=changes.length?changes.map(s=>{const isOverdue=s.type==='overdue',from=isOverdue?parseKey(s.from):null,to=s.to?parseKey(s.to):null,typeLabel=isOverdue?'逾期':s.type==='review'?'複習':'落後',context=(s.targetNames||[]).length?`${s.targetNames.map(esc).join('、')}・`:'';return `<div class="change-row"><div><div class="change-label"><span class="suggestion-kind ${s.type}">${typeLabel}</span>${isOverdue?'目前安排':'規則建議'}</div><div class="change-title">${context}${esc(s.subject)}・${esc(s.title)}</div><div class="change-meta">${from?`${fmtDate(from,{weekday:'short',month:'numeric',day:'numeric'})}・${s.minutes} 分鐘`:`新增任務・${s.minutes} 分鐘`}</div></div><div class="change-arrow">→</div><div><div class="change-label">建議安排</div><div class="change-title">${to?`${fmtDate(to,{weekday:'short',month:'numeric',day:'numeric'})}・${esc(s.title)}`:'未來 7 天沒有可用時段'}</div><div class="change-meta">${to?`${s.minutes} 分鐘・符合可讀時數`:'可調高時數或手動安排'}</div></div></div>`;}).join(''):reviewPlan.progressByTarget.length?`<div class="review-normal"><b>目前進度正常</b><p>各校實際與應有進度如下：</p>${reviewPlan.progressByTarget.map(item=>`<div class="school-progress-compare"><span>${esc(targetLabel(item.target))}</span><b>實際 ${item.actual}% <i>/</i> 應有 ${item.expected}%</b></div>`).join('')}<small class="progress-estimate-note">依開始規劃日至考試日平均推算</small></div>`:'<div class="empty-state"><b>尚未新增報考學校</b>新增學校並設定考科後，才能計算進度建議。</div>';
+      const reasonsCard=$('#review-reasons-card'),ignoreButton=$('[data-action="ignore-review"]'),acceptButton=$('[data-action="accept-review"]');if(reasonsCard)reasonsCard.hidden=!changes.length;if(ignoreButton)ignoreButton.disabled=!changes.length;if(acceptButton)acceptButton.disabled=!changes.length;
+      const reasons=[];if(overdue)reasons.push(['補回逾期未完成任務',`${overdue} 項任務已過安排日期且尚未完成，會優先重排到後續可讀時段。`]);if(weak)reasons.push(['安排已讀低熟悉度章節複習',`${weak} 個已讀章節的熟悉度為 1–2 分，將建議 45 分鐘複習。`]);if(reviewPlan.lagging.length)reasons.push(['補足進度落後考科',`${reviewPlan.lagging.length} 個考科低於依考期計算的應有進度 10 個百分點以上。`]);reasons.push(['遵守可讀時間', '建議時段遵守每日可讀上限與休息日。']);$('#review-reasons').innerHTML=reasons.map(r=>`<div class="reason-item"><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');
     }catch(error){
       console.error('GradPath weekly review rendering failed',error);
-      const message='<div class="empty-state"><b>建議計算失敗</b>請稍後重新整理建議。</div>';
       const callout=$('#review-callout'),changes=$('#review-changes'),reasons=$('#review-reasons');
-      if(callout)callout.innerHTML='<b>建議計算失敗</b>週回顧建議暫時無法顯示。';
-      if(changes)changes.innerHTML=message;
+      if(callout){callout.hidden=false;callout.innerHTML='<b>建議計算失敗</b>週回顧建議暫時無法顯示。';}
+      if(changes)changes.innerHTML='';
       if(reasons)reasons.innerHTML='';
     }
   }
@@ -455,6 +462,19 @@
     closeDialog();render();toast(existing?'任務已更新':'新任務已加入計畫');
   }
   function deleteTarget(id){const target=targetById(id);if(!target)return;if(!confirm(`確定移除「${targetLabel(target)}」？只屬於這所學校的章節與未完成任務會一併刪除，共用章節會保留。`))return;const wasDetail=currentScreen==='school'&&currentSchoolId===id;state.targets=state.targets.filter(t=>t.id!==id);cleanOrphanStudyData(`移除學校：${targetLabel(target)}`);save();if(wasDetail){history.replaceState(null,'','#targets');applyLocationRoute(false);}else render();toast('學校已移除');}
+  function deleteChapterFromTarget(chapterId,targetId){
+    const chapter=chapterById(chapterId),target=targetById(targetId);if(!chapter||!target||!(chapter.goalIds||[]).includes(targetId))return;
+    const shared=(chapter.goalIds||[]).length>1,action=shared?'只會從這所學校移除章節關聯，共用學校與任務會保留。':'會刪除章節及其未完成任務，已完成任務會保留在歷史紀錄。';
+    if(!confirm(`確定從「${targetLabel(target)}」刪除「${chapter.name}」？${action}`))return;
+    if(shared){
+      chapter.goalIds=chapter.goalIds.filter(id=>id!==targetId);
+      const syncTaskGoals=task=>{if(task.chapterId!==chapterId)return;const next=(task.goalIds||[]).filter(id=>id!==targetId);task.goalIds=next.length?next:[...chapter.goalIds];};
+      state.tasks.forEach(syncTaskGoals);state.history.forEach(entry=>(entry.tasks||[]).forEach(syncTaskGoals));
+    }else{
+      chapter.goalIds=[];cleanOrphanStudyData(`刪除章節：${chapter.name}`);
+    }
+    save();render();toast(shared?'已從此校移除章節關聯':'章節已刪除');
+  }
   function toggleTask(id){const task=state.tasks.find(t=>t.id===id);if(!task)return;task.done=!task.done;task.completedAt=task.done?todayKey():null;save();render();toast(task.done?'已標記完成':'已取消完成狀態');}
   function rateTask(id,rating){const task=state.tasks.find(t=>t.id===id);if(!task)return;task.familiarity=Number(rating);const chapter=chapterById(task.chapterId);if(chapter)chapter.familiarity=Number(rating);save();renderOverview();renderTargets();renderCheckin();}
   function toggleManualChapter(chapterId,checked,rating){
@@ -542,7 +562,7 @@
     const nav=event.target.closest('[data-screen]');if(nav){event.preventDefault();go(nav.dataset.screen);return;}
     const action=event.target.closest('[data-action]');if(action){const a=action.dataset.action;switch(a){
       case'add-target':openTargetDialog();break;case'add-first-school':go('targets');openTargetDialog();break;case'add-scope':openTargetDialog(action.dataset.id);break;case'delete-target':deleteTarget(action.dataset.id);break;
-      case'open-school':goSchool(action.dataset.id);break;case'return-to-targets':go('targets');break;
+      case'open-school':goSchool(action.dataset.id);break;case'return-to-targets':go('targets');break;case'delete-chapter':deleteChapterFromTarget(action.dataset.chapterId,action.dataset.targetId);break;
       case'toggle-task':toggleTask(action.dataset.id);break;case'rate-task':rateTask(action.dataset.id,action.dataset.rating);break;
       case'generate-plan':generatePlan();break;case'add-task':openTaskDialog();break;case'edit-task':openTaskDialog(action.dataset.id);break;
       case'previous-week':if(state.planView==='month')state.monthOffset=(state.monthOffset||0)-1;else{state.weekOffset--;state.selectedDate=keyOf(dateForDay(0));}save();render();break;case'next-week':if(state.planView==='month')state.monthOffset=(state.monthOffset||0)+1;else{state.weekOffset++;state.selectedDate=keyOf(dateForDay(0));}save();render();break;case'this-week':state.weekOffset=0;state.selectedDate=todayKey();save();render();break;
